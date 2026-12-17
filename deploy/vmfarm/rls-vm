@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Per-user vmfarm VM lifecycle. Runs as root on vmfarm.
+set -euo pipefail
+
+BASE=/var/lib/libvirt/images/rls-vm-base.qcow2
+USERS_ROOT=/srv/rls-ui/users
+GUEST_NET=192.168.30.0/24
+VNC_HOST=10.66.0.3
+VNC_MIN=5910
+VNC_MAX=5999
+
+usage() { echo "usage: rls-vm provision SLUG CONN CPUS MEM_MB DISK_GB | stop NAME | delete NAME | status NAME" >&2; exit 2; }
+name_for() { echo "rls-$1-${2#vmc_}" | tr '[:upper:]_' '[:lower:]-' | sed 's/[^a-z0-9-]/-/g; s/--*/-/g; s/^-//; s/-$//' | cut -c1-63; }
+json() { printf '%s\n' "$1"; }
+
+provision() {
+  local slug="$1" conn="$2" cpus="${3:-2}" mem="${4:-4096}" disk="${5:-20}"
+  [[ "$slug" =~ ^[a-z0-9][a-z0-9_-]{2,31}$ ]] || { echo "invalid slug" >&2; exit 3; }
+  id "$slug" >/dev/null 2>&1 || { echo "unknown user" >&2; exit 4; }
+  [ -f "$BASE" ] || { echo "base image missing" >&2; exit 5; }
+  local name uid gid home overlay
+  name=$(name_for "$slug" "$conn")
+  uid=$(id -u "$slug"); gid=$(id -g "$slug")
+  home="$USERS_ROOT/$slug/home"
+  [ -d "$home" ] || { echo "home missing" >&2; exit 6; }
+  overlay="/var/lib/libvirt/images/$name.qcow2"
+
+  # Per-user Home export to the guest NAT network; writes map to the host UID.
+  install -d -m 0755 /etc/exports.d
+  local exports=/etc/exports.d/rls-vm-guests.exports
+  touch "$exports"
+  local line="$home $GUEST_NET(rw,sync,no_subtree_check,all_squash,anonuid=$uid,anongid=$gid)"
+  grep -qxF "$line" "$exports" || echo "$line" >> "$exports"
+  exportfs -ra
+
+  if virsh dominfo "$name" >/dev/null 2>&1; then
+    [ "$(virsh domstate "$name")" = "running" ] || virsh start "$name" >/dev/null
+  else
+    [ -f "$overlay" ] || qemu-img create -f qcow2 -b "$BASE" -F qcow2 "$overlay" "${disk}G" >/dev/null
+    chown libvirt-qemu:kvm "$overlay"
+    local port=""
+    for candidate in $(seq "$VNC_MIN" "$VNC_MAX"); do
+      if ! ss -ltn | awk '{print $4}' | grep -q ":$candidate$"; then port=$candidate; break; fi
+    done
+    [ -n "$port" ] || { echo "no VNC port" >&2; exit 7; }
+    virt-install --import --name "$name" --memory "$mem" --vcpus "$cpus" \
+      --osinfo detect=on,require=off \
+      --disk path="$overlay",bus=virtio \
+      --network network=default,model=virtio \
+      --graphics vnc,port="$port",listen="$VNC_HOST" \
+      --sysinfo "system.serial=$slug:$uid:$gid" \
+      --noautoconsole --quiet
+  fi
+
+  local ip=""
+  for _ in $(seq 1 60); do
+    ip=$(virsh domifaddr "$name" 2>/dev/null | awk '/ipv4/ {print $4}' | cut -d/ -f1 | head -1)
+    [ -n "$ip" ] && break
+    sleep 1
+  done
+  [ -n "$ip" ] || { echo "guest did not get an address" >&2; exit 8; }
+  if ! virsh snapshot-info "$name" clean >/dev/null 2>&1; then
+    virsh snapshot-create-as "$name" clean >/dev/null 2>&1 || true
+  fi
+  local vnc
+  vnc=$(virsh dumpxml "$name" | sed -n "s/.*<graphics type='vnc' port='\([0-9]*\)'.*/\1/p" | head -1)
+  json "{\"name\":\"$name\",\"ip\":\"$ip\",\"vncHost\":\"$VNC_HOST\",\"vncPort\":${vnc:-0},\"sshUser\":\"raxxar\"}"
+}
+
+stop_vm() {
+  local name="$1"
+  virsh shutdown "$name" >/dev/null 2>&1 || true
+  for _ in $(seq 1 30); do
+    [ "$(virsh domstate "$name" 2>/dev/null)" = "shut off" ] && { json "{\"name\":\"$name\",\"state\":\"shut off\"}"; return; }
+    sleep 1
+  done
+  virsh destroy "$name" >/dev/null 2>&1 || true
+  json "{\"name\":\"$name\",\"state\":\"destroyed\"}"
+}
+
+delete_vm() {
+  local name="$1" slug="${2:-}"
+  virsh destroy "$name" >/dev/null 2>&1 || true
+  virsh undefine "$name" --snapshots-metadata >/dev/null 2>&1 || virsh undefine "$name" --nvram >/dev/null 2>&1 || true
+  rm -f "/var/lib/libvirt/images/$name.qcow2"
+  # Remove the per-VM guest export; keep the host-side users export.
+  local exports=/etc/exports.d/rls-vm-guests.exports
+  if [ -n "$slug" ] && [ -f "$exports" ]; then
+    sed -i "\|^$USERS_ROOT/$slug/home |d" "$exports"
+    exportfs -ra
+  fi
+  json "{\"name\":\"$name\",\"state\":\"deleted\"}"
+}
+
+status_vm() {
+  local name="$1" state ip
+  state=$(virsh domstate "$name" 2>/dev/null || echo "missing")
+  ip=$(virsh domifaddr "$name" 2>/dev/null | awk '/ipv4/ {print $4}' | cut -d/ -f1 | head -1 || true)
+  json "{\"name\":\"$name\",\"state\":\"$state\",\"ip\":\"$ip\"}"
+}
+
+command="${1:-}"; shift || true
+case "$command" in
+  provision) provision "$@" ;;
+  stop) [ $# -ge 1 ] || usage; stop_vm "$1" ;;
+  delete) [ $# -ge 1 ] || usage; delete_vm "$@" ;;
+  status) [ $# -ge 1 ] || usage; status_vm "$1" ;;
+  *) usage ;;
+esac

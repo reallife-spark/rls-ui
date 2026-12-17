@@ -1,0 +1,104 @@
+{
+  "baseUrl": "http://127.0.0.1:8787",
+  "enabled": true,
+  "activeRepo": "rls-ui",
+  "repos": [
+    {
+      "id": "home",
+      "label": "Home vault",
+      "root": "/mnt/knowledge/home"
+    },
+    {
+      "id": "rls-ui",
+      "label": "rls-ui",
+      "root": "/mnt/knowledge/rls-ui"
+    },
+    {
+      "id": "rls-mobile",
+      "label": "rls-mobile",
+      "root": "/mnt/knowledge/rls-mobile"
+    },
+    {
+      "id": "gitea-forge-tools",
+      "label": "gitea-forge-tools",
+      "root": "/mnt/knowledge/gitea-forge-tools"
+    }
+  ],
+  "opencode": {
+    "baseUrl": "http://127.0.0.1:4096",
+    "uiProxyAddr": "127.0.0.1:8788",
+    "uiUrl": ""
+  },
+  "voice": {
+    "enabled": false,
+    "piperUrl": "",
+    "language": "en-US",
+    "glasses": "auto"
+  },
+  "visual": {
+    "enabled": false,
+    "chrome": "chromium",
+    "port": 9335,
+    "userDataDir": "/tmp/opencode/rls-visual-seat"
+  },
+  "telemetry": {
+    "intervalMs": 1500,
+    "nodes": [
+      {
+        "id": "raxxar",
+        "role": "OpenCode serving / control \u00b7 CUDA GPU",
+        "vram": "18/24 GB",
+        "local": true
+      },
+      {
+        "id": "agx32",
+        "role": "Compute \u00b7 AGX Xavier \u00b7 unified memory",
+        "vram": "unified",
+        "agentUrl": "http://192.168.178.22:8790/"
+      },
+      {
+        "id": "agx64",
+        "role": "Compute \u00b7 AGX Xavier \u00b7 unified memory",
+        "vram": "unified",
+        "agentUrl": "http://192.168.178.21:8790/"
+      },
+      {
+        "id": "vmfarm",
+        "role": "Sandbox / KVM host",
+        "vram": "4 GB",
+        "agentUrl": "http://192.168.178.135:8790/"
+      }
+    ]
+  },
+  "tokenize": {
+    "python": "/opt/rls-ui/tokenizer/.venv/bin/python",
+    "helper": "/opt/rls-ui/tokenizer/tokenize.py",
+    "models": {
+      "qwen3-coder-30b-262k": "qwen3-coder",
+      "qwen3-coder-30b-65k": "qwen3-coder",
+      "qwen3-coder-30b-a3b-131k": "qwen3-coder",
+      "qwen3-coder-30b": "qwen3-coder"
+    },
+    "tokenizers": {
+      "qwen3-coder": {
+        "path": "/opt/rls-ui/tokenizer/qwen3-coder/tokenizer.json",
+        "id": "Qwen/Qwen3-Coder-30B-A3B-Instruct"
+      }
+    }
+  },
+  "localAi": {
+    "baseUrl": "",
+    "model": "",
+    "models": {},
+    "device": "raxxar",
+    "tools": false,
+    "maxToolRounds": 2
+  },
+  "publicBaseUrl": "./daemon",
+  "contextSearch": {
+    "enabled": true,
+    "url": "http://127.0.0.1:8791",
+    "timeoutMs": 15000,
+    "limit": 6
+  }
+}

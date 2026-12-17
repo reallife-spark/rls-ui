@@ -1,0 +1,7 @@
+{
+  "enabled": false,
+  "human": { "seatId": "human", "displayName": "" },
+  "ai": { "seatId": "assistant", "label": "OpenCode Assistant" },
+  "activity": { "path": "", "limit": 200 },
+  "ui": { "activityLimit": 50, "aiLabel": "OpenCode Assistant", "showMePhrase": "show me" }
+}

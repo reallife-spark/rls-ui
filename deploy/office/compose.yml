@@ -1,0 +1,39 @@
+services:
+  wopi:
+    image: python:3.11-alpine
+    container_name: rls-wopi
+    command: python3 /srv/wopi-host.py
+    environment:
+      RLS_DOCS_DIR: /srv/docs
+      # Inside the container bind all interfaces; the published port is what
+      # restricts this loopback stack to 127.0.0.1 on the host.
+      RLS_WOPI_BIND: 0.0.0.0
+      RLS_WOPI_PORT: '${RLS_WOPI_PORT:-8090}'
+      RLS_DOC_ROOTS: '${RLS_DOC_ROOTS:-}'
+      RLS_EDITOR_PUBLIC_URL: ${RLS_EDITOR_PUBLIC_URL:?set to the browser-reachable Collabora URL}
+      RLS_COLLABORA_INTERNAL_URL: ${RLS_COLLABORA_INTERNAL_URL:-http://collabora:9980}
+      RLS_DEBUG: '${RLS_DEBUG:-false}'
+    volumes:
+      - ./wopi-host.py:/srv/wopi-host.py:ro
+      - ${RLS_SHARED_DOCS:?set to the absolute host docs path}:/srv/docs
+      - ${RLS_DOC_VAULT_ROOT:-/mnt/knowledge/home}:/srv/vault
+    ports:
+      - '${RLS_BIND_HOST:?set to a private interface such as the LAN IP}:${RLS_WOPI_PORT:-8090}:${RLS_WOPI_PORT:-8090}'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:${RLS_WOPI_PORT:-8090}/health']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  collabora:
+    image: collabora/code:latest-arm64
+    container_name: rls-collabora
+    environment:
+      aliasgroup1: '${RLS_WOPI_PUBLIC_URL:?set to the browser-reachable WOPI URL}|http://wopi:${RLS_WOPI_PORT:-8090}'
+      extra_params: '--o:ssl.enable=false --o:ssl.termination=false --o:logging.level=warning'
+    ports:
+      - '${RLS_BIND_HOST:?set to a private interface such as the LAN IP}:${RLS_COLLABORA_PORT:-9980}:9980'
+    cap_add:
+      - MKNOD
+    restart: unless-stopped

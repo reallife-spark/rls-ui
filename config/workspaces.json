@@ -1,0 +1,235 @@
+{
+  "active": "cockpit",
+  "workspaces": {
+    "cockpit": {
+      "id": "ws-cockpit",
+      "terminalOpen": false,
+      "main": {
+        "id": "cockpit-root",
+        "type": "split",
+        "direction": "horizontal",
+        "ratio": [0.18, 0.5, 0.32],
+        "limits": [[0.1, 0.35], [0.25, 1], [0.24, 0.55]],
+        "children": [
+          {
+            "id": "files-tabs",
+            "type": "tabs",
+            "currentTab": 0,
+            "children": [
+              { "id": "files-leaf", "type": "leaf", "view": "file-explorer", "shared": true, "title": "Files", "state": { "repo": "home" } }
+            ]
+          },
+          {
+            "id": "cockpit-center",
+            "type": "split",
+            "direction": "vertical",
+            "ratio": [0.75, 0.25],
+            "limits": [[0.3, 0.88], [0.12, 0.7]],
+            "children": [
+              { "id": "graph-leaf", "type": "leaf", "view": "graph", "title": "Knowledge Graph", "state": { "mode": "2d", "isolate": false } },
+              { "id": "terminal-leaf", "type": "leaf", "view": "terminal", "title": "Terminal" }
+            ]
+          },
+          {
+            "id": "opencode-tabs",
+            "type": "tabs",
+            "currentTab": 0,
+            "children": [
+              { "id": "opencode-leaf", "type": "leaf", "view": "opencode", "shared": true, "title": "OpenCode" }
+            ]
+          }
+        ]
+      }
+    },
+    "studio": {
+      "id": "ws-studio",
+      "main": {
+        "id": "studio-root",
+        "type": "split",
+        "direction": "horizontal",
+        "ratio": [0.18, 0.5, 0.32],
+        "limits": [[0.1, 0.35], [0.25, 1], [0.24, 0.55]],
+        "children": [
+          {
+            "id": "studio-files-tabs",
+            "type": "tabs",
+            "currentTab": 0,
+            "children": [
+              { "id": "studio-files-leaf", "type": "leaf", "view": "file-explorer", "shared": true, "title": "Files", "state": { "repo": "home" } }
+            ]
+          },
+          {
+            "id": "studio-center",
+            "type": "split",
+            "direction": "vertical",
+            "ratio": [1],
+            "limits": [[1, 1]],
+            "children": [
+              { "id": "studio-leaf", "type": "leaf", "view": "studio", "title": "Studio", "state": { "subMode": "doc" } }
+            ]
+          },
+          {
+            "id": "studio-opencode-tabs",
+            "type": "tabs",
+            "currentTab": 0,
+            "children": [
+              { "id": "studio-opencode-leaf", "type": "leaf", "view": "opencode", "shared": true, "title": "OpenCode" }
+            ]
+          }
+        ]
+      }
+    },
+    "vm": {
+      "id": "ws-vm",
+      "main": {
+        "id": "vm-root",
+        "type": "split",
+        "direction": "horizontal",
+        "ratio": [0.18, 0.5, 0.32],
+        "limits": [[0.1, 0.35], [0.25, 1], [0.24, 0.55]],
+        "children": [
+          {
+            "id": "vm-files-tabs",
+            "type": "tabs",
+            "currentTab": 0,
+            "children": [
+              { "id": "vm-files-leaf", "type": "leaf", "view": "file-explorer", "shared": true, "title": "Files", "state": { "repo": "home" } }
+            ]
+          },
+          {
+            "id": "vm-center",
+            "type": "split",
+            "direction": "vertical",
+            "ratio": [1],
+            "limits": [[1, 1]],
+            "children": [
+              { "id": "vm-leaf", "type": "leaf", "view": "vm", "title": "VM", "state": {} }
+            ]
+          },
+          {
+            "id": "vm-opencode-tabs",
+            "type": "tabs",
+            "currentTab": 0,
+            "children": [
+              { "id": "vm-opencode-leaf", "type": "leaf", "view": "opencode", "shared": true, "title": "OpenCode" }
+            ]
+          }
+        ]
+      }
+    },
+    "desktop": {
+      "id": "ws-desktop",
+      "main": {
+        "id": "desktop-root",
+        "type": "split",
+        "direction": "horizontal",
+        "ratio": [0.18, 0.5, 0.32],
+        "limits": [[0.1, 0.35], [0.25, 1], [0.24, 0.55]],
+        "children": [
+          {
+            "id": "desktop-files-tabs",
+            "type": "tabs",
+            "currentTab": 0,
+            "children": [
+              { "id": "desktop-files-leaf", "type": "leaf", "view": "file-explorer", "shared": true, "title": "Files", "state": { "repo": "home" } }
+            ]
+          },
+          {
+            "id": "desktop-center",
+            "type": "split",
+            "direction": "vertical",
+            "ratio": [1],
+            "limits": [[1, 1]],
+            "children": [
+              { "id": "desktop-display-leaf", "type": "leaf", "view": "collabora", "title": "Desktop", "state": {} }
+            ]
+          },
+          {
+            "id": "desktop-opencode-tabs",
+            "type": "tabs",
+            "currentTab": 0,
+            "children": [
+              { "id": "desktop-opencode-leaf", "type": "leaf", "view": "opencode", "shared": true, "title": "OpenCode" }
+            ]
+          }
+        ]
+      }
+    },
+    "gitea": {
+      "id": "ws-gitea",
+      "main": {
+        "id": "gitea-root",
+        "type": "split",
+        "direction": "horizontal",
+        "ratio": [0.18, 0.5, 0.32],
+        "limits": [[0.1, 0.35], [0.25, 1], [0.24, 0.55]],
+        "children": [
+          {
+            "id": "gitea-files-tabs",
+            "type": "tabs",
+            "currentTab": 0,
+            "children": [
+              { "id": "gitea-files-leaf", "type": "leaf", "view": "file-explorer", "shared": true, "title": "Files / Root", "state": { "repo": "home" } }
+            ]
+          },
+          {
+            "id": "gitea-center",
+            "type": "split",
+            "direction": "vertical",
+            "ratio": [1],
+            "limits": [[1, 1]],
+            "children": [
+              { "id": "gitea-gitea-leaf", "type": "leaf", "view": "gitea", "title": "Gitea", "state": { "url": "https://real-life.dev/gitea/user/login" } }
+            ]
+          },
+          {
+            "id": "gitea-opencode-tabs",
+            "type": "tabs",
+            "currentTab": 0,
+            "children": [
+              { "id": "gitea-opencode-leaf", "type": "leaf", "view": "opencode", "shared": true, "title": "OpenCode" }
+            ]
+          }
+        ]
+      }
+    },
+    "local-ai": {
+      "id": "ws-local-ai",
+      "main": {
+        "id": "local-ai-root",
+        "type": "split",
+        "direction": "horizontal",
+        "ratio": [0.18, 0.5, 0.32],
+        "limits": [[0.1, 0.35], [0.25, 1], [0.24, 0.55]],
+        "children": [
+          {
+            "id": "local-ai-files-tabs",
+            "type": "tabs",
+            "currentTab": 0,
+            "children": [
+              { "id": "local-ai-files-leaf", "type": "leaf", "view": "file-explorer", "shared": true, "title": "Files", "state": { "repo": "home" } }
+            ]
+          },
+          {
+            "id": "local-ai-center",
+            "type": "split",
+            "direction": "vertical",
+            "ratio": [1],
+            "limits": [[1, 1]],
+            "children": [
+              { "id": "local-ai-leaf", "type": "leaf", "view": "local-ai", "title": "Local AI", "state": {} }
+            ]
+          },
+          {
+            "id": "local-ai-opencode-tabs",
+            "type": "tabs",
+            "currentTab": 0,
+            "children": [
+              { "id": "local-ai-opencode-leaf", "type": "leaf", "view": "opencode", "shared": true, "title": "OpenCode" }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

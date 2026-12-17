@@ -1,0 +1,8 @@
+{
+  "baseUrl": "",
+  "enabled": false,
+  "repos": [
+    { "id": "home", "label": "OpenCode smoke fixture", "root": "tests/fixtures/graph-smoke" }
+  ],
+  "opencode": { "baseUrl": "http://127.0.0.1:4096" }
+}

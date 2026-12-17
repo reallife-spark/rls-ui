@@ -1,0 +1,7 @@
+{
+  "editorBaseUrl": "./office",
+  "wopiBaseUrl": "./wopi",
+  "manifestUrl": "./wopi/manifest.json",
+  "document": "welcome.docx",
+  "wopiServerBase": "http://10.66.0.4:8090"
+}

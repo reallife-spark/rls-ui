@@ -1,0 +1,40 @@
+{
+  "name": "rls-ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Real-Life Spark UI \u2014 modular developer cockpit",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --outDir dist",
+    "serve": "node scripts/serve-static.mjs",
+    "test": "tsx --test tests/*.test.ts",
+    "smoke": "node scripts/smoke.mjs",
+    "smoke:collab": "node scripts/smoke.mjs --collab",
+    "smoke:daemon": "bash scripts/smoke-daemon.sh",
+    "smoke:opencode": "bash scripts/smoke-opencode.sh",
+    "smoke:office": "bash scripts/smoke-office.sh",
+    "smoke:desktop": "bash scripts/smoke-desktop.sh",
+    "smoke:voice": "node scripts/smoke-voice.mjs",
+    "smoke:pty": "bash scripts/smoke-pty.sh",
+    "sync:help": "node scripts/sync-mobile-help.mjs",
+    "check:help": "node scripts/sync-mobile-help.mjs --check",
+    "check": "npm run test && npm run check:help && tsc --noEmit && npm run build && npm run smoke",
+    "smoke:auth": "bash scripts/smoke-auth.sh"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "autoprefixer": "^10.4.21",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^3.4.17",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.5"
+  },
+  "dependencies": {
+    "@novnc/novnc": "^1.7.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0"
+  }
+}

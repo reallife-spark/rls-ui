@@ -1,0 +1,4 @@
+{
+  // Project skills are auto-discovered from .opencode/skills/ (rls-doc).
+  "$schema": "https://opencode.ai/config.json"
+}

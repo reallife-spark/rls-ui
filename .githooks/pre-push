@@ -1,0 +1,12 @@
+#!/usr/bin/env sh
+set -eu
+if [ "${HOME_SKIP_VERIFY:-}" = "1" ]; then
+  echo "home verify: skipped (HOME_SKIP_VERIFY=1)" >&2
+  exit 0
+fi
+HOME_REPO="${HOME_REPO:-/mnt/knowledge/home}"
+if [ ! -x "$HOME_REPO/bin/home" ]; then
+  echo "home verify: $HOME_REPO/bin/home not found; skipping" >&2
+  exit 0
+fi
+exec "$HOME_REPO/bin/home" verify "rls-ui" --fast

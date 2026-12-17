@@ -1,0 +1,8 @@
+{
+  "runtimeBaseUrl": "",
+  "modelId": "",
+  "workplaceContext": true,
+  "fullDeviceAccess": false,
+  "useGpu": true,
+  "contextBudget": 8000
+}

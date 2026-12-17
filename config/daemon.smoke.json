@@ -1,0 +1,18 @@
+{
+  "baseUrl": "",
+  "enabled": false,
+  "repos": [
+    { "id": "home", "label": "F03 graph smoke fixture", "root": "tests/fixtures/graph-smoke" }
+  ],
+  "opencode": { "baseUrl": "" },
+  "desktop": { "enabled": false },
+  "telemetry": {
+    "intervalMs": 500,
+    "nodes": [
+      { "id": "raxxar", "role": "smoke node 1", "vram": "18/24 GB", "local": true },
+      { "id": "agx32", "role": "smoke node 2", "vram": "41/64 GB", "local": true },
+      { "id": "agx64", "role": "smoke node 3", "vram": "48/64 GB", "local": true },
+      { "id": "vmfarm", "role": "smoke node 4", "vram": "28/64 GB", "local": true }
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "baseUrl": "",
+  "enabled": false,
+  "repos": [
+    { "id": "home", "label": "F10 desktop smoke fixture", "root": "tests/fixtures/graph-smoke" }
+  ],
+  "collaboration": {
+    "enabled": true,
+    "human": { "seatId": "human", "displayName": "Ada Lovelace" },
+    "ai": { "seatId": "assistant", "label": "OpenCode Assistant" },
+    "activity": { "path": "/tmp/opencode/rls-desktop-smoke-activity.jsonl", "limit": 200 }
+  },
+  "desktop": {
+    "enabled": true,
+    "runtime": "noop",
+    "image": "rls-ui/desktop:latest",
+    "seatPool": ["desk-1"],
+    "vncPortRange": [15900, 15999],
+    "sharedRepoRoot": "/tmp/opencode/rls-desktop-smoke-repo",
+    "snapshotDir": "/tmp/opencode/rls-desktop-smoke-snapshots",
+    "ui": {
+      "placeholder": "Desktop sandbox offline",
+      "modeLabel": "Visual mode",
+      "noVncAssetPath": "./novnc/"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "repos": [
+    {
+      "id": "home",
+      "label": "Owner Home",
+      "root": "/mnt/knowledge/home"
+    }
+  ],
+  "auth": {
+    "mode": "local",
+    "dbPath": "/var/lib/rls-ui/rls-ui.db",
+    "usersRoot": "/srv/rls-ui/users",
+    "templateRoot": "/srv/rls-ui/shared/vault_templete",
+    "adminWorkspaceRoot": "/mnt/knowledge/home",
+    "cookieSecure": true,
+    "trustedOrigin": "https://rls.raxxar.lan",
+    "sessionTtlHours": 168,
+    "provisioner": "vmfarm",
+    "hostAddr": "10.66.0.3",
+    "hostPort": "22",
+    "hostUser": "raxxaramd",
+    "hostKey": "/var/lib/rls-ui/ssh/id_ed25519",
+    "nfsClient": "10.66.0.4",
+    "provisionPath": "/usr/local/bin/rls-provision-user",
+    "overlayRoot": "/srv/rls-ui/shared/user-home-overlay",
+    "sharedSkills": "/srv/rls-ui/shared/skills"
+  }
+}

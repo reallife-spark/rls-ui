@@ -1,0 +1,24 @@
+{
+  "enabled": true,
+  "runtime": "docker",
+  "vmName": "rls-desktop-1",
+  "libvirtHost": "raxxaramd",
+  "libvirtUser": "raxxar",
+  "vncPort": 15901,
+  "goldenSnapshot": "golden",
+  "seatPool": [
+    "desk-1"
+  ],
+  "vncPortRange": [
+    15901,
+    15999
+  ],
+  "snapshotDir": "/var/lib/rls-ui/desktop-snapshots",
+  "ui": {
+    "placeholder": "Desktop sandbox offline \u2014 no VNC container attached",
+    "modeLabel": "Visual mode",
+    "noVncAssetPath": "./novnc/"
+  },
+  "image": "rls-ui/desktop:latest",
+  "sharedRepoRoot": "/mnt/knowledge"
+}

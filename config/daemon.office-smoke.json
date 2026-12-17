@@ -1,0 +1,15 @@
+{
+  "baseUrl": "",
+  "enabled": false,
+  "repos": [
+    { "id": "home", "label": "F09 office smoke fixture", "root": "tests/fixtures/graph-smoke" }
+  ],
+  "opencode": { "baseUrl": "" },
+  "office": { "wopiBaseUrl": "http://127.0.0.1:8091" },
+  "collaboration": {
+    "enabled": true,
+    "human": { "seatId": "human", "displayName": "Ada Lovelace" },
+    "ai": { "seatId": "assistant", "label": "OpenCode Assistant" },
+    "activity": { "path": "/tmp/opencode/rls-office-smoke-activity.jsonl", "limit": 200 }
+  }
+}

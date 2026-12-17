@@ -1,0 +1,139 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  .pane-header {
+    @apply h-8 px-3 flex items-center justify-between gap-2 shrink-0 border-b border-gh-border bg-gh-panel;
+  }
+  .pane-subheader {
+    @apply px-3 py-1 flex items-center justify-between gap-2 shrink-0 border-b border-gh-border text-[10px] text-gh-muted;
+  }
+  .rls-badge {
+    @apply inline-flex items-center px-1.5 py-0.5 rounded border border-gh-border bg-gh-bg text-[10px] leading-none;
+  }
+  .pane-tools {
+    @apply flex items-center gap-1.5;
+  }
+}
+
+/* The cockpit is embedded in a browser/container window, so adapt to the
+   available width rather than assuming a desktop-sized viewport. */
+#app > div,
+#workspace-container,
+#pane-center {
+  container-type: inline-size;
+}
+
+@container (max-width: 900px) {
+  #layout-ratio-indicator,
+  .telemetry-detail,
+  .terminal-meta,
+  .doc-filename-long { display: none; }
+}
+
+/* The center pane is narrower than the viewport; size its header controls
+   against the pane, not the window. */
+@container (max-width: 1000px) {
+  #graph-stats { display: none; }
+}
+
+@container (max-width: 900px) {
+  #zoom-readout { display: none; }
+}
+
+@container (max-width: 720px) {
+  .control-label { display: none; }
+}
+
+@container (max-width: 600px) {
+  .pane-header { padding-inline: 0.375rem; }
+  .mode-switcher { max-width: 100%; overflow-x: auto; }
+  .app-title, #reset-layout-btn { display: none; }
+}
+
+:root {
+  --gh-bg: #0d1117; --gh-bg-rgb: 13 17 23;
+  --gh-panel: #161b22; --gh-panel-rgb: 22 27 34;
+  --gh-elevated: #1c2128; --gh-elevated-rgb: 28 33 40;
+  --gh-border: #30363d; --gh-border-rgb: 48 54 61;
+  --gh-hover: #21262d; --gh-hover-rgb: 33 38 45;
+  --gh-text: #c9d1d9; --gh-text-rgb: 201 209 217;
+  --gh-muted: #8b949e; --gh-muted-rgb: 139 148 158;
+  --gh-accent: #58a6ff; --gh-accent-rgb: 88 166 255;
+  --gh-purple: #bc8cff; --gh-purple-rgb: 188 140 255;
+  --gh-green: #3fb950; --gh-green-rgb: 63 185 80;
+  --gh-amber: #d29922; --gh-amber-rgb: 210 153 34;
+  --gh-coral: #f78166; --gh-coral-rgb: 247 129 102;
+}
+
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #30363d #0d1117; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #0d1117; }
+::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #484f58; }
+body { margin: 0; padding: 0; overflow: hidden; user-select: none; }
+.selectable-text { user-select: text; }
+
+.resizer-v {
+  width: 5px; cursor: col-resize; background-color: #30363d;
+  transition: background-color .15s ease, box-shadow .15s ease;
+  z-index: 25; flex-shrink: 0; position: relative; touch-action: none;
+}
+.resizer-v::after { content: ''; position: absolute; top: 0; bottom: 0; left: -4px; right: -4px; }
+.resizer-h {
+  height: 5px; cursor: row-resize; background-color: #30363d;
+  transition: background-color .15s ease, box-shadow .15s ease;
+  z-index: 25; flex-shrink: 0; position: relative; touch-action: none;
+}
+.resizer-h::after { content: ''; position: absolute; left: 0; right: 0; top: -4px; bottom: -4px; }
+.resizer-v:hover, .resizer-v.active, .resizer-h:hover, .resizer-h.active {
+  background-color: #38bdf8; box-shadow: 0 0 10px rgba(56, 189, 248, .65);
+}
+
+@keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.cursor-blink { animation: blink 1.1s infinite; }
+.graph-grid-bg { background-image: radial-gradient(#30363d 1px, transparent 1px); background-size: 20px 20px; }
+
+/* Glasses profile: same menu graph, larger type and hit targets for a secondary display. */
+html[data-glasses="on"] body { font-size: 17px; }
+html[data-glasses="on"] button,
+html[data-glasses="on"] input,
+html[data-glasses="on"] textarea,
+html[data-glasses="on"] select { min-height: 44px; font-size: 15px; }
+html[data-glasses="on"] .pane-header { font-size: 11px; padding: 0 0.75rem; }
+html[data-glasses="on"] .rls-badge { font-size: 13px; padding: 0.4rem 0.6rem; }
+/* The 38px status bar and 32px pane headers stay compact in every profile;
+   the content below them still gets the larger glasses type and hit targets. */
+html[data-glasses="on"] header button,
+html[data-glasses="on"] header input,
+html[data-glasses="on"] header select,
+html[data-glasses="on"] .pane-header button,
+html[data-glasses="on"] .pane-header input,
+html[data-glasses="on"] .pane-header select {
+  min-height: 24px;
+  font-size: 11px;
+}
+html[data-glasses="on"] #cluster-strip { min-height: 38px; }
+html[data-glasses="on"] #cluster-strip button { font-size: 11px; min-height: 24px; }
+
+/* Voice input state mirrors the mobile contract: read-only live transcript. */
+#opencode-input[data-listening="true"] {
+  border: 1px solid var(--gh-coral);
+  color: var(--gh-text);
+  background: var(--gh-bg);
+}
+[data-voice-status="error"] { color: var(--gh-coral); }
+[data-voice-status="listening"] { color: var(--gh-green); }
+
+/* Cockpit terminal drawer: collapsed by default; the graph fills the center. */
+[data-split="cockpit-center"].terminal-collapsed > div:first-child { height: 100% !important; }
+[data-split="cockpit-center"].terminal-collapsed > div:nth-child(2) { height: 0 !important; }
+[data-split="cockpit-center"].terminal-collapsed > .resizer-h { display: none; }
+
+/* Desktop adaptation of the mobile "Hide native tab header". */
+html[data-compact-header="true"] header { height: 30px; }
+html[data-compact-header="true"] header #layout-ratio-indicator,
+html[data-compact-header="true"] header #breadcrumb-path { display: none; }
+
+html[data-role="user"] [data-admin-only] { display: none !important; }

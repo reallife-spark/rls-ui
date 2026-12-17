@@ -1,0 +1,40 @@
+{
+  "targets": [
+    {
+      "id": "raxxar",
+      "label": "raxxar",
+      "host": "",
+      "user": "",
+      "port": 0,
+      "command": "htop"
+    },
+    {
+      "id": "agx32",
+      "label": "agx32",
+      "host": "agx32",
+      "user": "",
+      "port": 22,
+      "command": "jtop"
+    },
+    {
+      "id": "agx64",
+      "label": "agx64",
+      "host": "agx64",
+      "user": "",
+      "port": 22,
+      "command": "jtop"
+    },
+    {
+      "id": "vmfarm",
+      "label": "vmfarm",
+      "host": "vmfarm",
+      "user": "",
+      "port": 22,
+      "command": "htop"
+    }
+  ],
+  "patterns": [
+    { "match": "agx*", "command": "jtop" },
+    { "match": "*", "command": "htop" }
+  ]
+}

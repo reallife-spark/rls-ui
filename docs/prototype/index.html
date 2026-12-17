@@ -1,0 +1,1768 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Real-Life Spark UI — 3-Pane Workspace</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            gh: {
+              bg: '#0d1117',
+              panel: '#161b22',
+              elevated: '#1c2128',
+              border: '#30363d',
+              hover: '#21262d',
+              text: '#c9d1d9',
+              muted: '#8b949e',
+              accent: '#58a6ff',
+              purple: '#bc8cff',
+              green: '#3fb950',
+              amber: '#d29922',
+              coral: '#f78166',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      scrollbar-width: thin;
+      scrollbar-color: #30363d #0d1117;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d1117;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #30363d;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #484f58;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #0d1117;
+      color: #c9d1d9;
+      overflow: hidden;
+      user-select: none;
+    }
+    .selectable-text {
+      user-select: text;
+    }
+    /* Custom Resizer Handles with Larger Invisible Touch/Pointer Hit Zones */
+    .resizer-v {
+      width: 5px;
+      cursor: col-resize;
+      background-color: #30363d;
+      transition: background-color 0.15s ease, box-shadow 0.15s ease;
+      z-index: 25;
+      flex-shrink: 0;
+      position: relative;
+      touch-action: none;
+    }
+    .resizer-v::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: -4px;
+      right: -4px;
+    }
+    .resizer-v:hover, .resizer-v.active {
+      background-color: #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+    }
+    .resizer-h {
+      height: 5px;
+      cursor: row-resize;
+      background-color: #30363d;
+      transition: background-color 0.15s ease, box-shadow 0.15s ease;
+      z-index: 25;
+      flex-shrink: 0;
+      position: relative;
+      touch-action: none;
+    }
+    .resizer-h::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: -4px;
+      bottom: -4px;
+    }
+    .resizer-h:hover, .resizer-h.active {
+      background-color: #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+    }
+    /* Subtle pulsing cursor */
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .cursor-blink {
+      animation: blink 1.1s infinite;
+    }
+    /* Graph Canvas Background Grid */
+    .graph-grid-bg {
+      background-image: radial-gradient(#30363d 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col bg-gh-bg text-gh-text font-mono">
+  <!-- Top Minimal Status / Window Bar + Multi-Machine Cluster Telemetry Strip (38px) -->
+  <header class="h-[38px] bg-gh-panel border-b border-gh-border px-2.5 flex items-center justify-between text-[11px] shrink-0 relative z-30">
+    <!-- Left: Window Controls & Active Path -->
+    <div class="flex items-center gap-2.5 shrink-0">
+      <div class="flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#ff5f56] inline-block"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-[#ffbd2e] inline-block"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-[#27c93f] inline-block"></span>
+      </div>
+      <span class="font-semibold text-gh-text tracking-wide flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-gh-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/>
+          <line x1="10.5" y1="7.5" x2="6.5" y2="16.5"/><line x1="13.5" y1="7.5" x2="17.5" y2="16.5"/>
+          <line x1="8" y1="19" x2="16" y2="19"/>
+        </svg>
+        Real-Life Spark UI
+      </span>
+      <span id="breadcrumb-path" class="text-gh-accent bg-gh-bg px-2 py-0.5 rounded border border-gh-border hidden md:inline">
+        ~/home
+      </span>
+    </div>
+
+    <!-- Center: Live 4-Node Cluster Telemetry Strip -->
+    <div id="cluster-strip" class="flex items-center gap-1.5 overflow-x-auto px-2">
+      <!-- Populated dynamically via JS for raxxar, agx32, agx64, vmfarm -->
+    </div>
+
+    <!-- Right: Layout Reset -->
+    <div class="flex items-center gap-3 text-gh-muted shrink-0">
+      <span id="layout-ratio-indicator" class="hidden xl:inline text-[10px] font-mono text-gh-text/80">Files 18% | Center 50% | OpenCode 32%</span>
+      <button id="reset-layout-btn" class="px-2 py-0.5 rounded bg-gh-bg border border-gh-border hover:border-[#38bdf8] hover:text-gh-text transition-colors text-[10px]" title="Reset All Pane Splits (18% | 50% | 32%)">
+        Reset Split
+      </button>
+    </div>
+
+    <!-- Inline Expandable Cluster Node Detail Popover -->
+    <div id="cluster-popover" class="hidden absolute top-[40px] left-1/2 -translate-x-1/2 w-[540px] max-w-[94vw] bg-gh-elevated border border-gh-border rounded-lg shadow-2xl p-3.5 z-50 text-[11px]">
+      <!-- Populated dynamically when clicking a cluster node pill -->
+    </div>
+  </header>
+
+  <!-- Full-Viewport Pointer-Capture Drag Mask (Prevents iframes/canvases from stealing events) -->
+  <div id="drag-shield-overlay" class="hidden fixed inset-0 z-[90] bg-transparent"></div>
+
+  <!-- Live Floating Dimension HUD Badge while resizing -->
+  <div id="resize-hud-badge" class="hidden fixed z-[100] pointer-events-none px-2.5 py-1 rounded-full bg-[#0f172a]/95 border border-[#38bdf8] text-[#38bdf8] font-mono text-[11px] font-semibold shadow-[0_4px_20px_rgba(56,189,248,0.35)] backdrop-blur-md whitespace-nowrap">
+    Files 18% | Center 50% | OpenCode 32%
+  </div>
+
+  <!-- Main 3-Column IDE Container -->
+  <div id="workspace-container" class="flex-1 flex w-full h-[calc(100vh-38px)] overflow-hidden">
+
+    <!-- =====================================================================
+         PANE 1: FAR LEFT (Default 18% width, 100% height) — File Explorer
+    ====================================================================== -->
+    <aside id="pane-left" style="width: 18%;" class="h-full bg-gh-bg flex flex-col min-w-[120px] overflow-hidden">
+      <!-- Header -->
+      <div class="h-8 bg-gh-panel border-b border-gh-border px-2.5 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-1.5 font-semibold text-gh-text tracking-wider text-[11px]">
+          <svg class="w-3.5 h-3.5 text-gh-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+          </svg>
+          <span>FILES / ROOT</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <button id="btn-home-root" class="px-1.5 py-0.5 text-[10px] rounded bg-gh-bg border border-gh-border hover:border-gh-accent text-gh-muted hover:text-gh-text transition" title="Return to ~/home">
+            ~
+          </button>
+          <button id="btn-collapse-all" class="p-1 rounded hover:bg-gh-hover text-gh-muted hover:text-gh-text transition" title="Collapse Folders">
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Repo Quick Switcher Pill Bar -->
+      <div class="px-2 py-1.5 border-b border-gh-border bg-gh-panel/40 flex items-center justify-between text-[10px] text-gh-muted shrink-0">
+        <span>REPO:</span>
+        <select id="repo-selector" class="bg-gh-bg border border-gh-border rounded px-1.5 py-0.5 text-gh-text focus:outline-none focus:border-gh-accent w-[76%]">
+          <option value="home">~/home (All Repos)</option>
+          <option value="sparknet">sparknet</option>
+          <option value="obsidian-vault">obsidian-vault</option>
+          <option value="opencode-core">opencode-core</option>
+        </select>
+      </div>
+
+      <!-- Drill-Down File Tree -->
+      <div id="file-tree-container" class="flex-1 overflow-y-auto py-1.5 px-1 space-y-0.5">
+        <!-- Populated dynamically via JS -->
+      </div>
+
+      <!-- Selected File Quick Inspector Drawer (Bottom of Left Pane) -->
+      <div id="file-inspector" class="border-t border-gh-border bg-gh-panel/80 p-2 text-[11px] shrink-0 max-h-40 overflow-y-auto">
+        <div class="flex items-center justify-between text-gh-muted mb-1">
+          <span class="font-semibold text-[10px] uppercase tracking-wider">Node Inspector</span>
+          <span id="inspector-badge" class="px-1.5 py-0.2 rounded bg-gh-bg border border-gh-border text-[9px]">NONE</span>
+        </div>
+        <div id="inspector-content" class="text-gh-muted leading-relaxed">
+          Click a file in the tree or a node in the graph to inspect links &amp; backlinks.
+        </div>
+      </div>
+    </aside>
+
+    <!-- Vertical Splitter 1 (Left <-> Center) -->
+    <div id="splitter-left" class="resizer-v" title="Drag to resize File Explorer (Double-click to reset to 18%)"></div>
+
+    <!-- =====================================================================
+         PANE 2: CENTER WORKSPACE (Default 50% width, 100% height)
+         Switchable between:
+           1) Graph + Terminal (75% / 25% split)
+           2) Studio: Docs & Live UI (100% full-height collaborative canvas)
+           3) VM Display: noVNC / KVM (100% full-height live VM desktop)
+    ====================================================================== -->
+    <main id="pane-center" style="width: 50%;" class="h-full flex flex-col min-w-[240px] overflow-hidden">
+      
+      <!-- Unified Center Workspace Mode Header -->
+      <div class="h-8 bg-gh-panel border-b border-gh-border px-2.5 flex items-center justify-between z-20 shrink-0">
+        <!-- Primary Mode Switcher -->
+        <div class="flex items-center gap-1 bg-gh-bg p-0.5 rounded border border-gh-border">
+          <button id="mode-btn-graph" onclick="setCenterMode('graph')" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-gh-accent text-gh-bg transition flex items-center gap-1">
+            <span>◈ Graph + Term</span>
+          </button>
+          <button id="mode-btn-studio" onclick="setCenterMode('studio')" class="px-2 py-0.5 rounded text-[10px] font-semibold text-gh-muted hover:text-gh-text transition flex items-center gap-1">
+            <span>✦ Studio (Docs/UI)</span>
+          </button>
+          <button id="mode-btn-vm" onclick="setCenterMode('vm')" class="px-2 py-0.5 rounded text-[10px] font-semibold text-gh-muted hover:text-gh-text transition flex items-center gap-1">
+            <span>▣ VM Display</span>
+          </button>
+        </div>
+
+        <!-- Contextual Controls for Active Center Mode -->
+        <div id="center-header-controls" class="flex items-center gap-1.5">
+          <!-- Graph Controls (Shown in Graph Mode) -->
+          <div id="controls-graph" class="flex items-center gap-1.5">
+            <span id="graph-stats" class="text-[10px] text-gh-muted hidden xl:inline mr-1">0 nodes · 0 edges</span>
+            <button id="btn-toggle-orphans" class="px-2 py-0.5 rounded text-[10px] bg-gh-bg border border-gh-border text-gh-muted hover:text-gh-text transition" title="Toggle local neighborhood isolation">
+              Isolate: OFF
+            </button>
+            <div class="flex rounded border border-gh-border overflow-hidden bg-gh-bg">
+              <button id="btn-mode-2d" class="px-2 py-0.5 text-[10px] font-semibold bg-gh-accent text-gh-bg transition">2D</button>
+              <button id="btn-mode-3d" class="px-2 py-0.5 text-[10px] font-semibold text-gh-muted hover:text-gh-text transition">3D</button>
+            </div>
+            <button id="btn-recenter" class="p-1 rounded bg-gh-bg border border-gh-border text-gh-muted hover:text-gh-text transition" title="Reset Camera & Zoom">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Studio Sub-Controls (Shown in Studio Mode) -->
+          <div id="controls-studio" class="hidden flex items-center gap-1.5">
+            <div class="flex rounded border border-gh-border overflow-hidden bg-gh-bg">
+              <button id="studio-tab-doc" onclick="setStudioSubMode('doc')" class="px-2 py-0.5 text-[10px] font-semibold bg-gh-purple text-gh-bg transition">
+                Doc / Report
+              </button>
+              <button id="studio-tab-ui" onclick="setStudioSubMode('ui')" class="px-2 py-0.5 text-[10px] font-semibold text-gh-muted hover:text-gh-text transition">
+                Live UI Canvas
+              </button>
+            </div>
+            <span class="text-[10px] text-gh-green bg-gh-green/10 border border-gh-green/30 px-1.5 py-0.5 rounded">● Live Sync</span>
+          </div>
+
+          <!-- VM Sub-Controls (Shown in VM Mode) -->
+          <div id="controls-vm" class="hidden flex items-center gap-1.5">
+            <span id="vm-fps-badge" class="text-[10px] text-gh-green bg-gh-bg border border-gh-border px-1.5 py-0.5 rounded">noVNC · 60 FPS · 4ms</span>
+            <button id="btn-vm-capture" onclick="toggleVmInputCapture()" class="px-2 py-0.5 rounded text-[10px] bg-gh-accent text-gh-bg font-semibold transition">
+              Input: Captured
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================================
+           CENTER VIEW A: GRAPH (75%) + TERMINAL (25%)
+      ==================================================================== -->
+      <div id="view-graph-workspace" class="flex-1 flex flex-col w-full h-[calc(100%-2rem)] overflow-hidden">
+        <!-- TOP 3/4 (75%): Obsidian-style 2D/3D Knowledge Graph -->
+        <section id="pane-graph" style="height: 75%;" class="w-full flex flex-col relative overflow-hidden graph-grid-bg">
+          <!-- Interactive HTML5 Canvas -->
+          <div id="canvas-wrapper" class="flex-1 w-full h-full relative overflow-hidden">
+            <canvas id="graph-canvas" class="block w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+
+            <!-- Floating Legend Overlay (Bottom Left of Graph) -->
+            <div class="absolute bottom-2.5 left-2.5 bg-gh-panel/90 backdrop-blur border border-gh-border rounded-md px-2.5 py-1.5 text-[10px] pointer-events-none flex flex-wrap items-center gap-3 shadow-lg">
+              <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#bc8cff]"></span><span>Markdown</span></div>
+              <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#58a6ff]"></span><span>TypeScript</span></div>
+              <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#3fb950]"></span><span>Go</span></div>
+              <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#d29922]"></span><span>Python</span></div>
+              <span class="text-gh-border">|</span>
+              <div class="flex items-center gap-1 text-gh-accent"><span>→ Outgoing</span></div>
+              <div class="flex items-center gap-1 text-gh-coral"><span>← Backlink</span></div>
+            </div>
+
+            <!-- Floating 3D Hint / Hover Card (Top Right of Graph) -->
+            <div id="graph-hud" class="absolute top-2.5 right-2.5 bg-gh-panel/90 backdrop-blur border border-gh-border rounded-md px-2.5 py-1.5 text-[10px] text-gh-muted shadow-lg max-w-[230px]">
+              <div id="hud-mode-hint">Drag nodes · Scroll zoom · Click to focus</div>
+              <div id="hud-hover-info" class="hidden mt-1 pt-1 border-t border-gh-border text-gh-text"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Horizontal Splitter (Graph 75% <-> Terminal 25%) -->
+        <div id="splitter-center-h" class="resizer-h" title="Drag to resize Graph / Terminal split (Double-click to reset to 75% / 25%)"></div>
+
+        <!-- BOTTOM 1/4 (25%): Interactive User Command Terminal -->
+        <section id="pane-terminal" style="height: 25%;" class="w-full bg-gh-bg flex flex-col min-h-[85px] overflow-hidden">
+          <!-- Terminal Header -->
+          <div class="h-7 bg-gh-panel border-b border-gh-border px-3 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-2 text-[11px]">
+              <span class="text-gh-green font-bold">❯_</span>
+              <span class="font-semibold text-gh-text tracking-wider">TERMINAL</span>
+              <span id="term-cwd-badge" class="text-[10px] text-gh-muted bg-gh-bg px-1.5 rounded border border-gh-border">~/home</span>
+            </div>
+            <div class="flex items-center gap-2 text-[10px] text-gh-muted">
+              <span>zsh · utf-8</span>
+              <button id="btn-clear-term" class="hover:text-gh-text transition px-1 rounded hover:bg-gh-hover">Clear</button>
+            </div>
+          </div>
+
+          <!-- Terminal Output & Prompt -->
+          <div id="terminal-scroll" class="flex-1 overflow-y-auto p-2.5 font-mono text-[11px] leading-relaxed selectable-text space-y-1" onclick="document.getElementById('terminal-input').focus()">
+            <div class="text-gh-muted">RLS Shell v1.0.0 — Type <span class="text-gh-accent">help</span> for commands (<span class="text-gh-purple">studio</span>, <span class="text-gh-purple">vm</span>, <span class="text-gh-accent">graph 3d</span>, <span class="text-gh-accent">cd sparknet</span>).</div>
+            <div id="terminal-history" class="space-y-1"></div>
+            <!-- Active Input Line -->
+            <div class="flex items-center gap-1.5 pt-0.5">
+              <span id="terminal-prompt" class="text-gh-green font-semibold shrink-0">dev@rls:~/home$</span>
+              <input
+                id="terminal-input"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="try: studio, vm, graph 3d, cd sparknet, focus cluster_scheduler.go..."
+                class="bg-transparent border-none outline-none text-gh-text flex-1 font-mono text-[11px] caret-gh-accent"
+              />
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ===================================================================
+           CENTER VIEW B: FULL-HEIGHT STUDIO (DOCS/REPORTS & LIVE UI CANVAS)
+      ==================================================================== -->
+      <div id="view-studio-workspace" class="hidden flex-1 flex flex-col w-full h-[calc(100%-2rem)] bg-gh-bg overflow-hidden">
+        
+        <!-- SUB-VIEW B1: COLLABORATIVE DOCUMENT / REPORT EDITOR + LIVE PREVIEW -->
+        <div id="studio-doc-container" class="flex-1 flex flex-col h-full overflow-hidden">
+          <!-- Document Toolbar -->
+          <div class="h-8 bg-gh-elevated border-b border-gh-border px-3 flex items-center justify-between text-[10px] shrink-0">
+            <div class="flex items-center gap-2">
+              <span class="text-gh-purple font-semibold">DOC:</span>
+              <span id="studio-doc-filename" class="text-gh-text font-mono bg-gh-bg px-2 py-0.5 rounded border border-gh-border">cluster-architecture-report.md</span>
+              <span id="studio-doc-status" class="text-gh-muted">Synced with OpenCode</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="requestOpenCodeDocEdit()" class="px-2 py-0.5 rounded bg-gh-purple/20 border border-gh-purple/50 text-gh-purple hover:bg-gh-purple hover:text-gh-bg font-semibold transition">
+                ✦ Ask AI to Draft Section
+              </button>
+            </div>
+          </div>
+
+          <!-- AI Pending Diff Review Banner (Visible when OpenCode proposes changes) -->
+          <div id="doc-diff-banner" class="hidden bg-[#1b2738] border-b border-gh-accent/50 px-3 py-2 flex items-center justify-between text-[11px] shrink-0">
+            <div class="flex items-center gap-2">
+              <span class="px-1.5 py-0.5 rounded bg-gh-accent text-gh-bg font-bold text-[10px]">AI DIFF READY</span>
+              <span id="doc-diff-summary" class="text-gh-text">OpenCode inserted real-time NPU/GPU telemetry benchmarks.</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="acceptAiDocDiff()" class="px-2.5 py-0.5 rounded bg-gh-green text-gh-bg font-semibold hover:opacity-90 transition">
+                ✓ Accept Patch
+              </button>
+              <button onclick="rejectAiDocDiff()" class="px-2.5 py-0.5 rounded bg-gh-bg border border-gh-border text-gh-coral hover:bg-gh-hover transition">
+                ✕ Revert
+              </button>
+            </div>
+          </div>
+
+          <!-- Split Markdown Source (Left) + Live Rendered Report (Right) -->
+          <div id="studio-split-container" class="flex-1 flex w-full overflow-hidden">
+            <!-- Raw Source Editor -->
+            <div id="studio-pane-source" style="width: 50%;" class="flex flex-col h-full min-w-[140px] overflow-hidden bg-gh-bg">
+              <div class="px-3 py-1 bg-gh-panel/50 border-b border-gh-border text-[10px] text-gh-muted flex justify-between">
+                <span>MARKDOWN SOURCE</span>
+                <span>UTF-8 · Auto-render</span>
+              </div>
+              <textarea id="studio-markdown-input" class="flex-1 w-full p-3 bg-transparent text-gh-text font-mono text-[11px] leading-relaxed resize-none outline-none selectable-text"></textarea>
+            </div>
+
+            <!-- Studio Sub-Pane Vertical Splitter -->
+            <div id="splitter-studio-split" class="resizer-v" title="Drag to resize Doc / Preview split (Double-click to reset to 50% / 50%)"></div>
+
+            <!-- Live Rendered Preview -->
+            <div id="studio-pane-preview" style="width: 50%;" class="flex flex-col h-full min-w-[140px] overflow-hidden bg-[#0b0f15]">
+              <div class="px-3 py-1 bg-gh-panel/50 border-b border-gh-border text-[10px] text-gh-muted flex justify-between">
+                <span>LIVE RENDERED REPORT</span>
+                <span class="text-gh-green">● Instant Preview</span>
+              </div>
+              <div id="studio-markdown-preview" class="flex-1 p-4 overflow-y-auto font-sans text-xs leading-relaxed text-gh-text space-y-3 selectable-text">
+                <!-- Rendered HTML from Markdown -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-VIEW B2: LIVE UI / DESIGN SANDBOX CANVAS -->
+        <div id="studio-ui-container" class="hidden flex-1 flex flex-col h-full overflow-hidden">
+          <!-- UI Canvas Toolbar -->
+          <div class="h-8 bg-gh-elevated border-b border-gh-border px-3 flex items-center justify-between text-[10px] shrink-0">
+            <div class="flex items-center gap-2">
+              <span class="text-gh-accent font-semibold">COMPONENT:</span>
+              <span class="text-gh-text bg-gh-bg px-2 py-0.5 rounded border border-gh-border">ClusterControlWidget.tsx</span>
+              <span id="ui-patch-badge" class="text-gh-green">v1.4 · Hot-Reload Ready</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="applyOpenCodeUiMutation('compact')" class="px-2 py-0.5 rounded bg-gh-bg border border-gh-border hover:border-gh-accent text-gh-text transition">
+                Theme: Dark Ops
+              </button>
+              <button onclick="applyOpenCodeUiMutation('cyber')" class="px-2 py-0.5 rounded bg-gh-bg border border-gh-border hover:border-gh-purple text-gh-purple transition">
+                ✦ AI Neon Glass Patch
+              </button>
+              <button onclick="applyOpenCodeUiMutation('alert')" class="px-2 py-0.5 rounded bg-gh-bg border border-gh-border hover:border-gh-green text-gh-green transition">
+                + AI Telemetry Card
+              </button>
+            </div>
+          </div>
+
+          <!-- Sandboxed Interactive Component Stage -->
+          <div class="flex-1 p-4 overflow-y-auto graph-grid-bg flex items-center justify-center">
+            <div id="live-ui-sandbox" class="w-full max-w-xl rounded-xl border border-gh-border bg-gh-panel/95 p-5 shadow-2xl transition-all duration-300 space-y-4">
+              <!-- Live UI Preview content rendered by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================================
+           CENTER VIEW C: FULL-HEIGHT VIRTUAL MACHINE DISPLAY (noVNC / KVM)
+      ==================================================================== -->
+      <div id="view-vm-workspace" class="hidden flex-1 flex flex-col w-full h-[calc(100%-2rem)] bg-[#090c10] overflow-hidden">
+        <!-- VM Top Control Strip -->
+        <div class="h-8 bg-gh-elevated border-b border-gh-border px-3 flex items-center justify-between text-[10px] shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-gh-green"></span>
+            <span class="font-semibold text-gh-text">vmfarm :: ubuntu-24.04-gpu-guest (KVM/QEMU)</span>
+            <span class="text-gh-muted">1920×1080 · SPICE/noVNC</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="triggerAiVmAutomation()" class="px-2 py-0.5 rounded bg-gh-purple text-gh-bg font-semibold hover:opacity-90 transition">
+              ✦ Run AI GUI Sequence
+            </button>
+            <button onclick="resetVmGuestWindows()" class="px-2 py-0.5 rounded bg-gh-bg border border-gh-border text-gh-muted hover:text-gh-text transition">
+              Reset Desktop
+            </button>
+          </div>
+        </div>
+
+        <!-- Simulated Live Virtual Machine Framebuffer Desktop -->
+        <div id="vm-screen-area" class="flex-1 relative overflow-hidden p-3 flex flex-col justify-between select-none" style="background: radial-gradient(circle at 20% 25%, #192638 0%, #0d131c 55%, #070a0f 100%);">
+          
+          <!-- VM Guest OS Top Panel -->
+          <div class="h-6 rounded bg-black/60 backdrop-blur border border-white/10 px-3 flex items-center justify-between text-[10px] text-gh-text">
+            <div class="flex items-center gap-3">
+              <span class="font-bold text-gh-accent">Activities</span>
+              <span>Terminal</span>
+              <span>Blender 4.2 (CUDA)</span>
+            </div>
+            <div class="flex items-center gap-3 text-gh-muted">
+              <span id="vm-ai-cursor-status" class="text-gh-purple">AI Pointer: Idle</span>
+              <span>UTC 14:19</span>
+            </div>
+          </div>
+
+          <!-- Simulated Simulated AI Mouse Pointer inside VM -->
+          <div id="vm-virtual-cursor" class="hidden absolute z-30 pointer-events-none transition-all duration-500 ease-out flex items-center gap-1" style="top: 40%; left: 45%;">
+            <svg class="w-4 h-4 text-gh-purple drop-shadow-[0_0_6px_rgba(188,140,255,0.9)]" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M4 2l16 10-7 2-3 7z"/>
+            </svg>
+            <span class="px-1.5 py-0.2 rounded bg-gh-purple text-gh-bg font-bold text-[9px] shadow">opencode-agent</span>
+          </div>
+
+          <!-- Guest OS Floating Application Windows -->
+          <div class="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-3 my-3 overflow-hidden">
+            <!-- Guest Window 1: GPU Compute Monitor / App -->
+            <div class="rounded-lg border border-white/15 bg-[#121821]/95 shadow-2xl flex flex-col overflow-hidden">
+              <div class="h-7 bg-[#1a222e] border-b border-white/10 px-2.5 flex items-center justify-between text-[10px]">
+                <span class="font-semibold text-gh-text">guest@vmfarm: ~/inference-ui</span>
+                <div class="flex gap-1">
+                  <span class="w-2 h-2 rounded-full bg-gh-amber"></span>
+                  <span class="w-2 h-2 rounded-full bg-gh-green"></span>
+                </div>
+              </div>
+              <div id="vm-guest-terminal" class="flex-1 p-2.5 font-mono text-[10px] text-gh-green space-y-1 overflow-y-auto">
+                <div>$ nvidia-smi --query-gpu=name,utilization.gpu,memory.used --format=csv</div>
+                <div class="text-gh-text">NVIDIA RTX A6000, 62 %, 29410 MiB</div>
+                <div class="text-gh-muted">Ready for OpenCode GUI/X11 input events...</div>
+              </div>
+            </div>
+
+            <!-- Guest Window 2: Target Program / UI Under AI Control -->
+            <div class="rounded-lg border border-white/15 bg-[#121821]/95 shadow-2xl flex flex-col overflow-hidden">
+              <div class="h-7 bg-[#1a222e] border-b border-white/10 px-2.5 flex items-center justify-between text-[10px]">
+                <span class="font-semibold text-gh-accent">Target App — Neural Mesh Builder v2</span>
+                <span id="vm-app-state-pill" class="px-1.5 py-0.2 rounded bg-gh-bg text-gh-muted">Idle</span>
+              </div>
+              <div id="vm-target-app-body" class="flex-1 p-3 flex flex-col justify-between text-[11px]">
+                <div class="space-y-2">
+                  <div class="text-gh-muted text-[10px]">ACTIVE PIPELINE GRAPH IN GUEST VM</div>
+                  <div class="p-2.5 rounded bg-black/40 border border-white/10 font-mono text-[10px] text-gh-text">
+                    Pipeline: <span id="vm-pipeline-name" class="text-gh-accent">default_mesh_v1.onnx</span><br/>
+                    Batch Size: <span id="vm-batch-size" class="text-gh-green">32</span> · Precision: <span class="text-gh-purple">FP16</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between pt-2 border-t border-white/10">
+                  <button onclick="triggerAiVmAutomation()" class="px-2.5 py-1 rounded bg-gh-accent/20 border border-gh-accent/40 text-gh-accent text-[10px] hover:bg-gh-accent hover:text-gh-bg transition">
+                    Trigger Build Inside VM
+                  </button>
+                  <span class="text-[10px] text-gh-muted">Click inside VM to interact directly</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Guest OS Bottom Dock -->
+          <div class="h-7 rounded-lg bg-black/60 backdrop-blur border border-white/10 px-3 flex items-center justify-between text-[10px] text-gh-muted">
+            <span>VNC Bridge: ws://vmfarm.local:5901</span>
+            <span>Click anywhere in guest desktop to dispatch X11 pointer coordinates</span>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Vertical Splitter 2 (Center <-> Right) -->
+    <div id="splitter-right" class="resizer-v" title="Drag to resize OpenCode Instance (Double-click to reset to 32%)"></div>
+
+    <!-- =====================================================================
+         PANE 3: FAR RIGHT (Default 32% width, 100% height) — OpenCode Instance
+    ====================================================================== -->
+    <aside id="pane-right" style="width: 32%;" class="h-full bg-gh-bg flex flex-col min-w-[200px] overflow-hidden">
+      <!-- OpenCode Header -->
+      <div class="h-8 bg-gh-panel border-b border-gh-border px-3 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-gh-green opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-gh-green"></span>
+          </span>
+          <span class="font-bold text-gh-text tracking-wider text-[11px]">OPENCODE</span>
+          <span class="text-[10px] px-1.5 py-0.2 rounded bg-gh-purple/15 text-gh-purple border border-gh-purple/30">
+            always-on
+          </span>
+        </div>
+        <div class="flex items-center gap-1.5 text-[10px] text-gh-muted">
+          <span id="opencode-model-tag" class="bg-gh-bg px-1.5 py-0.5 rounded border border-gh-border">claude-sonnet-4</span>
+        </div>
+      </div>
+
+      <!-- Context Sync Banner -->
+      <div class="bg-gh-elevated/80 border-b border-gh-border px-3 py-1.5 flex items-center justify-between text-[10px] shrink-0">
+        <div class="flex items-center gap-1.5 truncate">
+          <span class="text-gh-muted">CWD:</span>
+          <span id="opencode-cwd" class="text-gh-accent font-medium truncate">~/home</span>
+        </div>
+        <div class="flex items-center gap-1.5 truncate max-w-[48%]">
+          <span class="text-gh-muted">FOCUS:</span>
+          <span id="opencode-focus-file" class="text-gh-purple font-medium truncate">none</span>
+        </div>
+      </div>
+
+      <!-- OpenCode TUI / Agent Stream -->
+      <div id="opencode-stream" class="flex-1 overflow-y-auto p-3 space-y-3 text-[11px] leading-relaxed selectable-text">
+        <!-- Welcome Banner -->
+        <div class="border border-gh-border rounded-md bg-gh-panel/60 p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-gh-purple font-bold">◈ opencode v0.9.4</span>
+            <span class="text-[10px] text-gh-muted">session #8f2a</span>
+          </div>
+          <p class="text-gh-muted text-[11px]">
+            Synced with live file tree, cluster telemetry, and center canvas. Trigger instant document patches, UI updates, or VM GUI actions below:
+          </p>
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            <button onclick="triggerQuickPrompt('Edit Active Doc: add cluster telemetry benchmark section')" class="px-2 py-0.5 rounded bg-gh-bg hover:bg-gh-hover border border-gh-border text-[10px] text-gh-accent transition">
+              ✦ Edit Active Doc
+            </button>
+            <button onclick="triggerQuickPrompt('Apply UI Patch: upgrade widget to neon glass theme')" class="px-2 py-0.5 rounded bg-gh-bg hover:bg-gh-hover border border-gh-border text-[10px] text-gh-purple transition">
+              ✦ Apply UI Patch
+            </button>
+            <button onclick="triggerQuickPrompt('Automate VM Action: compile FP16 tensor mesh in vmfarm')" class="px-2 py-0.5 rounded bg-gh-bg hover:bg-gh-hover border border-gh-border text-[10px] text-gh-green transition">
+              ▣ Automate VM Action
+            </button>
+          </div>
+        </div>
+
+        <!-- Dynamic Messages Container -->
+        <div id="opencode-messages" class="space-y-3"></div>
+      </div>
+
+      <!-- OpenCode Prompt Input Box -->
+      <div class="p-2.5 border-t border-gh-border bg-gh-panel/70 shrink-0">
+        <form id="opencode-form" class="flex flex-col gap-1.5 bg-gh-bg border border-gh-border focus-within:border-gh-purple rounded-md p-2 transition">
+          <textarea
+            id="opencode-input"
+            rows="2"
+            placeholder="Ask OpenCode about the active repo or focused graph node... (Enter to send)"
+            class="w-full bg-transparent border-none outline-none resize-none text-[11px] text-gh-text placeholder-gh-muted font-mono"
+          ></textarea>
+          <div class="flex items-center justify-between pt-1 border-t border-gh-border/60 text-[10px] text-gh-muted">
+            <div class="flex items-center gap-2">
+              <span class="px-1.5 py-0.2 rounded bg-gh-panel border border-gh-border text-gh-green">BUILD MODE</span>
+              <span>@graph-aware</span>
+            </div>
+            <button type="submit" class="px-2.5 py-1 rounded bg-gh-purple text-gh-bg font-semibold hover:opacity-90 transition flex items-center gap-1">
+              <span>Run</span>
+              <span>↵</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </aside>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. SHARED STATE, REPOSITORY MODEL & GRAPH DATA
+    // =========================================================================
+    const state = {
+      repo: 'home',
+      cwd: '~/home',
+      focusFile: null,
+      selectedNode: null,
+      isolateSelected: false,
+      graphMode: '2d',
+      centerMode: 'graph',
+      studioSubMode: 'doc',
+      cam: { x: 0, y: 0, zoom: 1, rotX: 0.35, rotY: 0.45 },
+      nodes: [],
+      links: [],
+      hoverNode: null,
+      dragNode: null,
+      vmInputCaptured: true,
+      docBaseline: '',
+      pendingDocDiff: null,
+      uiTheme: 'compact',
+      uiCardCount: 1,
+    };
+
+    const NODE_COLORS = {
+      md: '#bc8cff', ts: '#58a6ff', go: '#3fb950', py: '#d29922',
+      html: '#f78166', json: '#d29922', other: '#8b949e',
+    };
+
+    const REPOSITORIES = {
+      home: {
+        label: '~/home (All Repos)',
+        cwd: '~/home',
+        tree: [
+          { name: '00_System', type: 'folder', expanded: true, children: [
+            { name: 'AGENTS.md', type: 'file' },
+            { name: 'CONTEXT.md', type: 'file' },
+            { name: 'vault-map.md', type: 'file' },
+            { name: 'repo-map', type: 'folder', expanded: false, children: [
+              { name: 'index.md', type: 'file' },
+              { name: 'external-work.md', type: 'file' },
+            ] },
+          ] },
+          { name: '02_Daily', type: 'folder', expanded: false, children: [
+            { name: '2026-11-22.md', type: 'file' },
+            { name: 'PLAN.md', type: 'file' },
+          ] },
+          { name: '05_Knowledge', type: 'folder', expanded: false, children: [
+            { name: 'MEMORY.md', type: 'file' },
+            { name: 'skills', type: 'folder', expanded: false, children: [
+              { name: 'using-superpowers.md', type: 'file' },
+              { name: 'writing-plans.md', type: 'file' },
+            ] },
+          ] },
+          { name: '06_Projects', type: 'folder', expanded: true, children: [
+            { name: 'rls-ui', type: 'folder', expanded: true, children: [
+              { name: 'index.html', type: 'file' },
+              { name: 'AGENTS.md', type: 'file' },
+              { name: 'README.md', type: 'file' },
+            ] },
+          ] },
+        ],
+      },
+      sparknet: {
+        label: 'sparknet',
+        cwd: '~/sparknet',
+        tree: [
+          { name: 'AGENTS.md', type: 'file' },
+          { name: 'gospark', type: 'folder', expanded: true, children: [
+            { name: 'main.go', type: 'file' },
+            { name: 'telemetry.go', type: 'file' },
+            { name: 'config.yaml', type: 'file' },
+          ] },
+          { name: 'peer-node', type: 'folder', expanded: false, children: [
+            { name: 'AGENTS.md', type: 'file' },
+            { name: 'peer.py', type: 'file' },
+          ] },
+          { name: 'master-node', type: 'folder', expanded: false, children: [
+            { name: 'registry.go', type: 'file' },
+            { name: 'signing.go', type: 'file' },
+          ] },
+        ],
+      },
+      'obsidian-vault': {
+        label: 'obsidian-vault',
+        cwd: '~/obsidian-vault',
+        tree: [
+          { name: 'index.md', type: 'file' },
+          { name: 'concepts', type: 'folder', expanded: true, children: [
+            { name: 'knowledge-graph.md', type: 'file' },
+            { name: 'backlinks.md', type: 'file' },
+            { name: 'atomic-notes.md', type: 'file' },
+          ] },
+          { name: 'daily', type: 'folder', expanded: false, children: [
+            { name: '2026-11-22.md', type: 'file' },
+            { name: '2026-11-21.md', type: 'file' },
+          ] },
+        ],
+      },
+      'opencode-core': {
+        label: 'opencode-core',
+        cwd: '~/opencode-core',
+        tree: [
+          { name: 'AGENTS.md', type: 'file' },
+          { name: 'src', type: 'folder', expanded: true, children: [
+            { name: 'index.ts', type: 'file' },
+            { name: 'session.ts', type: 'file' },
+            { name: 'server.ts', type: 'file' },
+            { name: 'graph.ts', type: 'file' },
+          ] },
+          { name: 'tests', type: 'folder', expanded: false, children: [
+            { name: 'graph.test.ts', type: 'file' },
+          ] },
+          { name: 'package.json', type: 'file' },
+        ],
+      },
+    };
+
+    const termHistory = document.getElementById('terminal-history');
+
+    function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+    function fileExt(name) {
+      const p = name.split('.');
+      return p.length > 1 ? p.pop().toLowerCase() : 'other';
+    }
+
+    // =========================================================================
+    // 2. FILE EXPLORER + NODE INSPECTOR
+    // =========================================================================
+    function getNodeByPath(path) {
+      let list = REPOSITORIES[state.repo].tree;
+      let node = null;
+      for (const idx of path.split('-').map(Number)) {
+        node = list[idx];
+        if (!node) return null;
+        list = node.children || [];
+      }
+      return node;
+    }
+
+    function toggleFolder(path) {
+      const node = getNodeByPath(path);
+      if (!node || node.type !== 'folder') return;
+      node.expanded = !node.expanded;
+      renderFileTree();
+    }
+
+    function focusFile(name) {
+      state.focusFile = name;
+      document.getElementById('opencode-focus-file').textContent = name;
+      const node = state.nodes.find(n => n.label === name);
+      if (node) state.selectedNode = node.id;
+      updateInspector(name);
+      renderFileTree();
+    }
+
+    function updateInspector(label) {
+      const badge = document.getElementById('inspector-badge');
+      const content = document.getElementById('inspector-content');
+      if (!label) {
+        badge.textContent = 'NONE';
+        content.innerHTML = 'Click a file in the tree or a node in the graph to inspect links &amp; backlinks.';
+        return;
+      }
+      const node = state.nodes.find(n => n.label === label);
+      const outs = node ? state.links.filter(l => l.source === node.id).map(l => state.nodes.find(n => n.id === l.target)).filter(Boolean).map(n => n.label) : [];
+      const ins = node ? state.links.filter(l => l.target === node.id).map(l => state.nodes.find(n => n.id === l.source)).filter(Boolean).map(n => n.label) : [];
+      badge.textContent = fileExt(label).toUpperCase();
+      content.innerHTML = '<div class="text-gh-text font-semibold mb-1">' + escapeHtml(label) + '</div>' +
+        '<div class="mb-1"><span class="text-gh-accent">→ Outgoing (' + outs.length + '):</span> ' + (outs.map(escapeHtml).join(', ') || 'none') + '</div>' +
+        '<div><span class="text-gh-coral">← Backlinks (' + ins.length + '):</span> ' + (ins.map(escapeHtml).join(', ') || 'none') + '</div>';
+    }
+
+    function renderFileTree() {
+      const container = document.getElementById('file-tree-container');
+      const repo = REPOSITORIES[state.repo];
+      if (!repo || !container) return;
+      const rows = [];
+      (function walk(items, depth, prefix) {
+        items.forEach((item, i) => {
+          const path = prefix + i;
+          const pad = 8 + depth * 12;
+          if (item.type === 'folder') {
+            rows.push('<div class="flex items-center gap-1 py-0.5 rounded hover:bg-gh-hover cursor-pointer" style="padding-left:' + pad + 'px" onclick="toggleFolder(\'' + path + '\')">' +
+              '<span class="text-gh-muted text-[9px] w-3">' + (item.expanded ? '▾' : '▸') + '</span>' +
+              '<span class="text-[10px]">📁</span><span class="truncate text-[11px] text-gh-text">' + escapeHtml(item.name) + '</span></div>');
+            if (item.expanded && item.children) walk(item.children, depth + 1, path + '-');
+          } else {
+            const color = NODE_COLORS[fileExt(item.name)] || NODE_COLORS.other;
+            const active = state.focusFile === item.name;
+            rows.push('<div class="flex items-center gap-1 py-0.5 rounded cursor-pointer ' + (active ? 'bg-gh-accent/15 text-gh-accent' : 'hover:bg-gh-hover') + '" style="padding-left:' + pad + 'px" onclick="focusFile(\'' + escapeHtml(item.name).replace(/'/g, '') + '\')">' +
+              '<span class="text-[9px] w-3"></span><span class="w-1.5 h-1.5 rounded-full inline-block" style="background:' + color + '"></span>' +
+              '<span class="truncate text-[11px]">' + escapeHtml(item.name) + '</span></div>');
+          }
+        });
+      })(repo.tree, 0, '');
+      container.innerHTML = rows.join('');
+    }
+
+    function switchRepository(id) {
+      if (!REPOSITORIES[id]) return;
+      state.repo = id;
+      state.focusFile = null;
+      state.cwd = REPOSITORIES[id].cwd;
+      document.getElementById('repo-selector').value = id;
+      document.getElementById('breadcrumb-path').textContent = state.cwd;
+      document.getElementById('term-cwd-badge').textContent = state.cwd;
+      document.getElementById('terminal-prompt').textContent = 'dev@rls:' + state.cwd + '$';
+      document.getElementById('opencode-cwd').textContent = state.cwd;
+      document.getElementById('opencode-focus-file').textContent = 'none';
+      rebuildGraphData();
+      renderFileTree();
+      appendTerminalLine('[repo] scoped workspace to ' + state.cwd, 'text-gh-purple');
+    }
+
+    function rebuildGraphData() {
+      const repo = REPOSITORIES[state.repo];
+      const files = [];
+      (function walk(items) {
+        items.forEach(it => {
+          if (it.type === 'file') files.push(it.name);
+          else if (it.children) walk(it.children);
+        });
+      })(repo.tree);
+      state.nodes = files.map((name, i) => {
+        const ext = fileExt(name);
+        const angle = (i / Math.max(1, files.length)) * Math.PI * 2;
+        const radius = 100 + (i % 5) * 30;
+        return {
+          id: i, label: name, group: ext,
+          color: NODE_COLORS[ext] || NODE_COLORS.other,
+          x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, z: ((i % 3) - 1) * 55,
+          vx: 0, vy: 0, vz: 0,
+        };
+      });
+      state.links = [];
+      state.nodes.forEach((n, i) => {
+        if (state.nodes.length < 2) return;
+        let target = (i * 7 + 3) % state.nodes.length;
+        if (target === i) target = (i + 1) % state.nodes.length;
+        state.links.push({ source: i, target });
+        if (i % 3 === 0) {
+          let t2 = (i + 1) % state.nodes.length;
+          if (t2 !== i) state.links.push({ source: i, target: t2 });
+        }
+      });
+      state.selectedNode = null;
+      state.hoverNode = null;
+      const stats = document.getElementById('graph-stats');
+      if (stats) stats.textContent = state.nodes.length + ' nodes · ' + state.links.length + ' edges';
+      updateInspector(null);
+    }
+
+    // =========================================================================
+    // 3. 2D / 3D KNOWLEDGE GRAPH (canvas renderer + interaction)
+    // =========================================================================
+    let canvas = null;
+    let ctx = null;
+    let dpr = 1;
+
+    function resizeCanvas() {
+      canvas = canvas || document.getElementById('graph-canvas');
+      if (!canvas) return;
+      const wrap = document.getElementById('canvas-wrapper');
+      const w = Math.max(1, (wrap && wrap.clientWidth) || 800);
+      const h = Math.max(1, (wrap && wrap.clientHeight) || 480);
+      dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      ctx = canvas.getContext('2d');
+      if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function project(n) {
+      if (state.graphMode === '2d') {
+        return { x: n.x + state.cam.x, y: n.y + state.cam.y, depth: 0, scale: state.cam.zoom };
+      }
+      const cy = Math.cos(state.cam.rotY), sy = Math.sin(state.cam.rotY);
+      const cx = Math.cos(state.cam.rotX), sx = Math.sin(state.cam.rotX);
+      const x1 = n.x * cy - n.z * sy;
+      const z1 = n.x * sy + n.z * cy;
+      const y1 = n.y * cx - z1 * sx;
+      const z2 = n.y * sx + z1 * cx;
+      const persp = 600 / Math.max(140, 600 - z2);
+      return {
+        x: x1 * persp * state.cam.zoom + state.cam.x,
+        y: y1 * persp * state.cam.zoom + state.cam.y,
+        depth: z2,
+        scale: persp * state.cam.zoom,
+      };
+    }
+
+    function physicsStep() {
+      const ns = state.nodes;
+      for (let i = 0; i < ns.length; i++) {
+        for (let j = i + 1; j < ns.length; j++) {
+          const dx = ns[j].x - ns[i].x, dy = ns[j].y - ns[i].y;
+          const d2 = dx * dx + dy * dy + 1;
+          const d = Math.sqrt(d2);
+          const f = Math.min(1.6, 800 / d2);
+          ns[i].vx -= dx / d * f; ns[i].vy -= dy / d * f;
+          ns[j].vx += dx / d * f; ns[j].vy += dy / d * f;
+        }
+      }
+      state.links.forEach(l => {
+        const a = ns[l.source], b = ns[l.target];
+        if (!a || !b) return;
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+        const f = (d - 110) * 0.004;
+        a.vx += dx / d * f; a.vy += dy / d * f;
+        b.vx -= dx / d * f; b.vy -= dy / d * f;
+      });
+      ns.forEach(n => {
+        if (state.dragNode === n) return;
+        n.x += clamp(n.vx, -6, 6);
+        n.y += clamp(n.vy, -6, 6);
+        n.vx *= 0.86; n.vy *= 0.86;
+      });
+    }
+
+    function drawGraph() {
+      if (!ctx || !canvas) return;
+      const w = canvas.width / dpr, h = canvas.height / dpr;
+      ctx.clearRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2;
+      const proj = state.nodes.map(project);
+      const isNeighbor = id => {
+        if (!state.isolateSelected || state.selectedNode === null) return true;
+        if (id === state.selectedNode) return true;
+        return state.links.some(l =>
+          (l.source === state.selectedNode && l.target === id) ||
+          (l.target === state.selectedNode && l.source === id));
+      };
+
+      state.links.forEach(l => {
+        const a = proj[l.source], b = proj[l.target];
+        if (!a || !b) return;
+        const dim = !isNeighbor(l.source) || !isNeighbor(l.target);
+        ctx.beginPath();
+        ctx.moveTo(cx + a.x, cy + a.y);
+        ctx.lineTo(cx + b.x, cy + b.y);
+        ctx.strokeStyle = dim ? 'rgba(48,54,61,0.28)'
+          : (l.source === state.selectedNode ? 'rgba(88,166,255,0.8)' : 'rgba(139,148,158,0.45)');
+        ctx.lineWidth = dim ? 0.6 : 1.3;
+        ctx.stroke();
+        if (!dim) {
+          const mx = cx + (a.x + b.x) / 2, my = cy + (a.y + b.y) / 2;
+          const ang = Math.atan2(b.y - a.y, b.x - a.x);
+          ctx.beginPath();
+          ctx.moveTo(mx, my);
+          ctx.lineTo(mx - 6 * Math.cos(ang - 0.5), my - 6 * Math.sin(ang - 0.5));
+          ctx.lineTo(mx - 6 * Math.cos(ang + 0.5), my - 6 * Math.sin(ang + 0.5));
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(88,166,255,0.8)';
+          ctx.fill();
+        }
+      });
+
+      const order = proj.map((p, i) => ({ p, i })).sort((a, b) => a.p.depth - b.p.depth);
+      order.forEach(({ p, i }) => {
+        const n = state.nodes[i];
+        const r = clamp(5 * p.scale, 3, 12);
+        const dim = !isNeighbor(n.id);
+        ctx.beginPath();
+        ctx.arc(cx + p.x, cy + p.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = dim ? 'rgba(48,54,61,0.5)' : n.color;
+        ctx.fill();
+        if (n.id === state.selectedNode) {
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.stroke();
+        }
+        if (!dim && p.scale > 0.55) {
+          ctx.fillStyle = '#c9d1d9';
+          ctx.font = '10px "JetBrains Mono", monospace';
+          ctx.fillText(n.label, cx + p.x + r + 4, cy + p.y + 3);
+        }
+      });
+    }
+
+    function animationLoop() {
+      if (state.centerMode === 'graph') {
+        physicsStep();
+        drawGraph();
+      }
+      requestAnimationFrame(animationLoop);
+    }
+
+    function setGraphMode(mode) {
+      state.graphMode = mode;
+      ['2d', '3d'].forEach(m => {
+        const b = document.getElementById('btn-mode-' + m);
+        if (!b) return;
+        b.className = 'px-2 py-0.5 text-[10px] font-semibold ' +
+          (mode === m ? 'bg-gh-accent text-gh-bg' : 'text-gh-muted hover:text-gh-text');
+      });
+      const hint = document.getElementById('hud-mode-hint');
+      if (hint) hint.textContent = mode === '3d'
+        ? '3D orbit · Drag nodes · Scroll zoom'
+        : 'Drag nodes · Scroll zoom · Click to focus';
+      requestAnimationFrame(resizeCanvas);
+    }
+
+    function initGraphEvents() {
+      canvas = document.getElementById('graph-canvas');
+      if (!canvas) return;
+      const rel = e => {
+        const r = canvas.getBoundingClientRect();
+        return { x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2 };
+      };
+      const nearest = p => {
+        let best = null, bd = 20;
+        state.nodes.forEach(n => {
+          const q = project(n);
+          const d = Math.hypot(q.x - p.x, q.y - p.y);
+          if (d < bd) { bd = d; best = n; }
+        });
+        return best;
+      };
+      canvas.addEventListener('pointerdown', e => {
+        const p = rel(e);
+        const n = nearest(p);
+        if (n) {
+          state.dragNode = n;
+          state.selectedNode = n.id;
+          state.focusFile = n.label;
+          document.getElementById('opencode-focus-file').textContent = n.label;
+          updateInspector(n.label);
+        }
+        canvas.setPointerCapture(e.pointerId);
+      });
+      canvas.addEventListener('pointermove', e => {
+        const p = rel(e);
+        if (state.dragNode) {
+          state.dragNode.x = p.x - state.cam.x;
+          state.dragNode.y = p.y - state.cam.y;
+          state.dragNode.vx = 0; state.dragNode.vy = 0;
+          return;
+        }
+        const n = nearest(p);
+        state.hoverNode = n;
+        const info = document.getElementById('hud-hover-info');
+        if (n) {
+          info.classList.remove('hidden');
+          info.textContent = n.label + ' · ' + n.group;
+          canvas.style.cursor = 'pointer';
+        } else {
+          info.classList.add('hidden');
+          canvas.style.cursor = 'grab';
+        }
+      });
+      canvas.addEventListener('pointerup', e => {
+        state.dragNode = null;
+        try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+      });
+      canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        state.cam.zoom = clamp(state.cam.zoom * (e.deltaY > 0 ? 0.9 : 1.1), 0.3, 3);
+      }, { passive: false });
+    }
+    initGraphEvents();
+
+    // =========================================================================
+    // 4. CLUSTER TELEMETRY STRIP
+    // =========================================================================
+    const CLUSTER_NODES = [
+      { id: 'raxxar', cpu: 34, gpu: 88, mem: 62, vram: '18/24 GB', temp: 64, role: 'Personal workstation · CUDA GPU' },
+      { id: 'agx32', cpu: 21, gpu: 64, mem: 41, vram: '41/64 GB', temp: 52, role: 'AGX Xavier peer · unified memory' },
+      { id: 'agx64', cpu: 47, gpu: 73, mem: 58, vram: '48/64 GB', temp: 59, role: 'AGX Xavier master · unified memory' },
+      { id: 'vmfarm', cpu: 52, gpu: 0, mem: 28, vram: '28/64 GB', temp: 44, role: 'KVM/QEMU VM host · noVNC' },
+    ];
+
+    function renderClusterStrip() {
+      const el = document.getElementById('cluster-strip');
+      if (!el) return;
+      el.innerHTML = CLUSTER_NODES.map((n, i) => {
+        const bars = Array.from({ length: 8 }, (_, k) =>
+          '<span class="w-[2px] rounded-sm bg-gh-accent/70" style="height:' + (3 + ((k * 3 + i * 5) % 9)) + 'px"></span>').join('');
+        return '<button onclick="showClusterPopover(' + i + ')" class="flex items-center gap-1.5 px-2 py-0.5 rounded bg-gh-bg border border-gh-border hover:border-gh-accent transition text-[10px]" title="' + n.role + '">' +
+          '<span class="w-1.5 h-1.5 rounded-full bg-gh-green inline-block"></span>' +
+          '<span class="font-semibold text-gh-text">' + n.id + '</span>' +
+          '<span class="text-gh-muted">CPU <b id="cpu-' + i + '" class="text-gh-text font-normal">' + n.cpu + '%</b></span>' +
+          '<span class="text-gh-muted">GPU <b id="gpu-' + i + '" class="text-gh-accent font-normal">' + n.gpu + '%</b></span>' +
+          '<span id="spark-' + i + '" class="flex items-end gap-[1px] h-3">' + bars + '</span></button>';
+      }).join('');
+    }
+
+    function startClusterTelemetryTicker() {
+      setInterval(() => {
+        CLUSTER_NODES.forEach((n, i) => {
+          n.cpu = Math.round(clamp(n.cpu + (Math.random() * 10 - 5), 5, 98));
+          n.gpu = Math.round(clamp(n.gpu + (Math.random() * 12 - 6), 0, 100));
+          const c = document.getElementById('cpu-' + i);
+          const g = document.getElementById('gpu-' + i);
+          if (c) c.textContent = n.cpu + '%';
+          if (g) g.textContent = n.gpu + '%';
+          const s = document.getElementById('spark-' + i);
+          if (s) Array.from(s.children).forEach(b => { b.style.height = (3 + Math.random() * 9) + 'px'; });
+        });
+      }, 1500);
+    }
+
+    function showClusterPopover(i) {
+      const n = CLUSTER_NODES[i];
+      const el = document.getElementById('cluster-popover');
+      if (!n || !el) return;
+      el.innerHTML = '<div class="flex items-center justify-between mb-2">' +
+        '<span class="font-bold text-gh-accent text-[12px]">' + n.id + '</span>' +
+        '<span class="text-gh-muted">' + escapeHtml(n.role) + '</span></div>' +
+        '<div class="grid grid-cols-4 gap-2 text-center">' +
+        [['CPU', n.cpu + '%'], ['GPU/NPU', n.gpu + '%'], ['MEM', n.mem + '%'], ['TEMP', n.temp + '°C']].map(x =>
+          '<div class="rounded bg-gh-bg border border-gh-border p-1.5"><div class="text-gh-muted text-[9px]">' + x[0] + '</div><div class="text-gh-text font-semibold">' + x[1] + '</div></div>').join('') +
+        '</div><div class="mt-2 text-[10px] text-gh-muted">VRAM / unified memory: <span class="text-gh-text">' + n.vram + '</span> · sample interval 1.5s</div>';
+      el.classList.remove('hidden');
+    }
+
+    document.addEventListener('click', e => {
+      const el = document.getElementById('cluster-popover');
+      if (el && !el.contains(e.target) && !e.target.closest('#cluster-strip')) el.classList.add('hidden');
+    });
+
+    // =========================================================================
+    // 5. CENTER MODE SWITCHING (Graph / Studio / VM)
+    // =========================================================================
+    function setCenterMode(mode) {
+      state.centerMode = mode;
+      document.getElementById('view-graph-workspace').classList.toggle('hidden', mode !== 'graph');
+      document.getElementById('view-studio-workspace').classList.toggle('hidden', mode !== 'studio');
+      document.getElementById('view-vm-workspace').classList.toggle('hidden', mode !== 'vm');
+      ['graph', 'studio', 'vm'].forEach(m => {
+        const b = document.getElementById('mode-btn-' + m);
+        if (!b) return;
+        const active = m === mode;
+        b.classList.toggle('bg-gh-accent', active);
+        b.classList.toggle('text-gh-bg', active);
+        b.classList.toggle('text-gh-muted', !active);
+      });
+      document.getElementById('controls-graph').classList.toggle('hidden', mode !== 'graph');
+      document.getElementById('controls-studio').classList.toggle('hidden', mode !== 'studio');
+      document.getElementById('controls-vm').classList.toggle('hidden', mode !== 'vm');
+      if (mode === 'graph') requestAnimationFrame(resizeCanvas);
+    }
+
+    function setStudioSubMode(sub) {
+      state.studioSubMode = sub;
+      document.getElementById('studio-doc-container').classList.toggle('hidden', sub !== 'doc');
+      document.getElementById('studio-ui-container').classList.toggle('hidden', sub !== 'ui');
+      ['doc', 'ui'].forEach(m => {
+        const b = document.getElementById('studio-tab-' + m);
+        if (!b) return;
+        const active = m === sub;
+        b.classList.toggle('bg-gh-purple', active);
+        b.classList.toggle('text-gh-bg', active);
+        b.classList.toggle('text-gh-muted', !active);
+      });
+    }
+
+    // =========================================================================
+    // 6. STUDIO — LIVE DOCUMENT + UI CANVAS
+    // =========================================================================
+    function inlineMarkdown(s) {
+      return escapeHtml(s)
+        .replace(/\*\*(.+?)\*\*/g, '<strong class="text-gh-text">$1</strong>')
+        .replace(/`(.+?)`/g, '<code class="bg-gh-bg px-1 rounded text-gh-green">$1</code>')
+        .replace(/\[(.+?)\]\((.+?)\)/g, '<a class="text-gh-accent underline" href="$2">$1</a>');
+    }
+
+    function renderMarkdown(md) {
+      const lines = md.split('\n');
+      let out = '', inCode = false;
+      lines.forEach(line => {
+        if (/^```/.test(line)) {
+          out += inCode ? '</code></pre>' : '<pre class="bg-gh-bg border border-gh-border rounded p-2 text-[10px] overflow-x-auto"><code>';
+          inCode = !inCode;
+          return;
+        }
+        if (inCode) { out += escapeHtml(line) + '\n'; return; }
+        if (/^### /.test(line)) out += '<h3 class="text-sm font-semibold text-gh-purple mt-3 mb-1">' + inlineMarkdown(line.slice(4)) + '</h3>';
+        else if (/^## /.test(line)) out += '<h2 class="text-base font-semibold text-gh-accent mt-3 mb-1">' + inlineMarkdown(line.slice(3)) + '</h2>';
+        else if (/^# /.test(line)) out += '<h1 class="text-lg font-bold text-gh-text mt-2 mb-2">' + inlineMarkdown(line.slice(2)) + '</h1>';
+        else if (/^[-*] /.test(line)) out += '<li class="ml-4 list-disc text-[11px]">' + inlineMarkdown(line.slice(2)) + '</li>';
+        else if (/^\d+\. /.test(line)) out += '<li class="ml-4 list-decimal text-[11px]">' + inlineMarkdown(line.replace(/^\d+\. /, '')) + '</li>';
+        else if (!line.trim()) out += '<div class="h-1"></div>';
+        else out += '<p class="text-[11px]">' + inlineMarkdown(line) + '</p>';
+      });
+      if (inCode) out += '</code></pre>';
+      return out;
+    }
+
+    function refreshDocPreview() {
+      const input = document.getElementById('studio-markdown-input');
+      const preview = document.getElementById('studio-markdown-preview');
+      if (input && preview) preview.innerHTML = renderMarkdown(input.value);
+    }
+
+    function initStudioDocument() {
+      const input = document.getElementById('studio-markdown-input');
+      if (!input) return;
+      const initial = '# Cluster Architecture Report\n\n' +
+        '**Status:** draft · synchronized with OpenCode\n\n' +
+        '## Overview\n\n' +
+        'Real-Life Spark UI presents four monitored nodes in a single cockpit: `raxxar`, `agx32`, `agx64`, and `vmfarm`.\n\n' +
+        '## Telemetry sources\n\n' +
+        '- `tegrastats` for Jetson/AGX nodes\n' +
+        '- NVIDIA DCGM / NVML for CUDA GPUs\n' +
+        '- 1. `/proc/stat` for host CPU and memory\n\n' +
+        'Ask OpenCode to draft the benchmark section, then review the diff before it lands here.';
+      input.value = initial;
+      state.docBaseline = initial;
+      input.addEventListener('input', refreshDocPreview);
+      refreshDocPreview();
+    }
+
+    function requestOpenCodeDocEdit() {
+      state.pendingDocDiff = '\n\n## GPU / NPU Benchmarks (AI draft)\n\n' +
+        '- `raxxar`: 88% GPU, 18/24 GB VRAM, 64°C\n' +
+        '- `agx32`: 64% NPU, 41/64 GB unified memory\n' +
+        '- `agx64`: 73% NPU, 48/64 GB unified memory\n\n' +
+        '> Drafted by OpenCode from live telemetry snapshots.\n';
+      document.getElementById('doc-diff-summary').textContent = 'OpenCode inserted real-time NPU/GPU telemetry benchmarks.';
+      document.getElementById('doc-diff-banner').classList.remove('hidden');
+      addOpenCodeMessage('assistant', 'Proposed a new “GPU / NPU Benchmarks” section in `cluster-architecture-report.md`. Review the diff in Studio.');
+    }
+
+    function acceptAiDocDiff() {
+      if (!state.pendingDocDiff) return;
+      const input = document.getElementById('studio-markdown-input');
+      input.value += state.pendingDocDiff;
+      state.docBaseline = input.value;
+      state.pendingDocDiff = null;
+      document.getElementById('doc-diff-banner').classList.add('hidden');
+      document.getElementById('studio-doc-status').textContent = 'Patch accepted · Synced with OpenCode';
+      refreshDocPreview();
+      addOpenCodeMessage('assistant', 'Patch accepted and hot-reloaded into the live report preview.');
+    }
+
+    function rejectAiDocDiff() {
+      state.pendingDocDiff = null;
+      document.getElementById('doc-diff-banner').classList.add('hidden');
+      addOpenCodeMessage('assistant', 'Patch reverted; the report source is unchanged.');
+    }
+
+    function renderLiveUiSandbox() {
+      const el = document.getElementById('live-ui-sandbox');
+      if (!el) return;
+      const neon = state.uiTheme === 'cyber';
+      el.className = 'w-full max-w-xl rounded-xl border p-5 shadow-2xl transition-all duration-300 space-y-4 ' +
+        (neon ? 'border-gh-purple/70 bg-[#160f26]/95 shadow-[0_0_30px_rgba(188,140,255,0.25)]' : 'border-gh-border bg-gh-panel/95');
+      const cards = Array.from({ length: state.uiCardCount }, (_, i) => {
+        const n = CLUSTER_NODES[i % CLUSTER_NODES.length];
+        return '<div class="rounded-lg border ' + (neon ? 'border-gh-purple/40 bg-gh-purple/5' : 'border-gh-border bg-gh-bg') + ' p-3">' +
+          '<div class="flex items-center justify-between text-[11px] mb-2">' +
+          '<span class="font-semibold ' + (neon ? 'text-gh-purple' : 'text-gh-text') + '">' + n.id + '</span>' +
+          '<span class="text-gh-green text-[10px]">● online</span></div>' +
+          '<div class="flex items-end gap-3"><div><div class="text-[9px] text-gh-muted">CPU</div><div class="text-lg font-bold text-gh-text">' + n.cpu + '%</div></div>' +
+          '<div><div class="text-[9px] text-gh-muted">GPU</div><div class="text-lg font-bold ' + (neon ? 'text-gh-purple' : 'text-gh-accent') + '">' + n.gpu + '%</div></div>' +
+          '<div class="flex-1 text-right text-[9px] text-gh-muted">' + n.vram + '<br/>' + n.temp + '°C</div></div>' +
+          '<div class="mt-2 h-1.5 rounded-full bg-gh-border overflow-hidden"><div class="h-full ' + (neon ? 'bg-gh-purple' : 'bg-gh-accent') + '" style="width:' + n.cpu + '%"></div></div></div>';
+      }).join('');
+      el.innerHTML = '<div class="flex items-center justify-between"><div><div class="text-sm font-semibold text-gh-text">ClusterControlWidget</div>' +
+        '<div class="text-[10px] text-gh-muted">Live component · hot-reloaded from OpenCode edits</div></div>' +
+        '<span id="ui-patch-badge" class="text-[10px] ' + (neon ? 'text-gh-purple' : 'text-gh-green') + '">' +
+        (neon ? 'Neon Glass · v1.5' : 'Dark Ops · v1.4') + '</span></div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' + cards + '</div>';
+    }
+
+    function applyOpenCodeUiMutation(kind) {
+      if (kind === 'compact') { state.uiTheme = 'compact'; state.uiCardCount = 1; }
+      if (kind === 'cyber') { state.uiTheme = 'cyber'; state.uiCardCount = 2; }
+      if (kind === 'alert') { state.uiCardCount = Math.min(4, state.uiCardCount + 1); }
+      renderLiveUiSandbox();
+      addOpenCodeMessage('assistant', 'Applied UI mutation `' + kind + '` to `ClusterControlWidget.tsx`; hot-reload complete in the Live UI Canvas.');
+    }
+
+    // =========================================================================
+    // 7. VM, TERMINAL & OPENCODE PANES
+    // =========================================================================
+    function toggleVmInputCapture() {
+      state.vmInputCaptured = !state.vmInputCaptured;
+      const b = document.getElementById('btn-vm-capture');
+      if (b) b.textContent = 'Input: ' + (state.vmInputCaptured ? 'Captured' : 'Released');
+      addOpenCodeMessage('assistant', 'VM input capture ' + (state.vmInputCaptured ? 'enabled' : 'released') + ' for vmfarm.');
+    }
+
+    function resetVmGuestWindows() {
+      document.getElementById('vm-app-state-pill').textContent = 'Idle';
+      document.getElementById('vm-pipeline-name').textContent = 'default_mesh_v1.onnx';
+      document.getElementById('vm-batch-size').textContent = '32';
+      document.getElementById('vm-virtual-cursor').classList.add('hidden');
+      document.getElementById('vm-ai-cursor-status').textContent = 'AI Pointer: Idle';
+      addOpenCodeMessage('assistant', 'Reset the vmfarm guest desktop to its default windows.');
+    }
+
+    function triggerAiVmAutomation() {
+      const cursor = document.getElementById('vm-virtual-cursor');
+      const status = document.getElementById('vm-ai-cursor-status');
+      const pill = document.getElementById('vm-app-state-pill');
+      cursor.classList.remove('hidden');
+      cursor.style.left = (38 + Math.random() * 28) + '%';
+      cursor.style.top = (32 + Math.random() * 30) + '%';
+      status.textContent = 'AI Pointer: Active';
+      pill.textContent = 'Building…';
+      document.getElementById('vm-batch-size').textContent = String(16 + Math.floor(Math.random() * 64));
+      const term = document.getElementById('vm-guest-terminal');
+      const line = document.createElement('div');
+      line.className = 'text-gh-accent';
+      line.textContent = '$ opencode-agent run --pipeline fp16_mesh --batch ' + document.getElementById('vm-batch-size').textContent;
+      term.appendChild(line);
+      addOpenCodeMessage('assistant', 'Dispatched a GUI sequence inside vmfarm: opened Neural Mesh Builder and started an FP16 build.');
+      setTimeout(() => {
+        pill.textContent = 'Complete';
+        status.textContent = 'AI Pointer: Idle';
+        cursor.classList.add('hidden');
+        const done = document.createElement('div');
+        done.className = 'text-gh-green';
+        done.textContent = 'build complete · artifact written to ~/inference-ui/out';
+        term.appendChild(done);
+      }, 1800);
+    }
+
+    function appendTerminalLine(text, cls) {
+      if (!termHistory) return;
+      const line = document.createElement('div');
+      line.className = cls || 'text-gh-text';
+      line.textContent = text;
+      termHistory.appendChild(line);
+      const scroll = document.getElementById('terminal-scroll');
+      if (scroll) scroll.scrollTop = scroll.scrollHeight;
+    }
+
+    function runTerminalCommand(raw) {
+      const cmd = raw.trim();
+      const [verb, ...rest] = cmd.split(/\s+/);
+      const arg = rest.join(' ');
+      appendTerminalLine('dev@rls:' + state.cwd + '$ ' + cmd, 'text-gh-muted');
+      switch (verb.toLowerCase()) {
+        case 'help':
+          appendTerminalLine('commands: help, ls, cd <repo>, clear, studio, vm, graph 2d|3d, focus <name>', 'text-gh-accent');
+          break;
+        case 'ls': {
+          const repo = REPOSITORIES[state.repo];
+          appendTerminalLine(repo.tree.map(i => i.name + (i.type === 'folder' ? '/' : '')).join('   '), 'text-gh-text');
+          break;
+        }
+        case 'cd': {
+          const target = arg.replace(/^~\//, '').replace(/\/$/, '');
+          if (REPOSITORIES[target] || target === 'home') switchRepository(REPOSITORIES[target] ? target : 'home');
+          else appendTerminalLine('cd: no such repo: ' + arg, 'text-gh-coral');
+          break;
+        }
+        case 'clear':
+          if (termHistory) termHistory.innerHTML = '';
+          break;
+        case 'studio':
+          setCenterMode('studio');
+          appendTerminalLine('[mode] center → Studio (Docs/UI)', 'text-gh-purple');
+          break;
+        case 'vm':
+          setCenterMode('vm');
+          appendTerminalLine('[mode] center → VM Display (vmfarm)', 'text-gh-purple');
+          break;
+        case 'graph':
+          setCenterMode('graph');
+          setGraphMode(arg === '3d' ? '3d' : '2d');
+          appendTerminalLine('[mode] center → Graph + Terminal (' + (arg === '3d' ? '3D' : '2D') + ')', 'text-gh-purple');
+          break;
+        case 'focus': {
+          const name = arg;
+          const node = state.nodes.find(n => n.label.toLowerCase() === name.toLowerCase());
+          if (node) {
+            focusFile(node.label);
+            setCenterMode('graph');
+            appendTerminalLine('[focus] ' + node.label, 'text-gh-purple');
+          } else appendTerminalLine('focus: unknown file ' + (name || ''), 'text-gh-coral');
+          break;
+        }
+        default:
+          appendTerminalLine('command not found: ' + verb + ' (try: help)', 'text-gh-coral');
+      }
+    }
+
+    function addOpenCodeMessage(role, text) {
+      const box = document.getElementById('opencode-messages');
+      if (!box) return;
+      const el = document.createElement('div');
+      const isUser = role === 'user';
+      el.className = 'rounded-md border p-2.5 ' + (isUser
+        ? 'bg-gh-purple/10 border-gh-purple/40'
+        : 'bg-gh-panel/60 border-gh-border');
+      el.innerHTML = '<div class="flex items-center justify-between mb-1">' +
+        '<span class="' + (isUser ? 'text-gh-purple' : 'text-gh-accent') + ' font-bold text-[10px]">' +
+        (isUser ? 'you' : '◈ opencode') + '</span>' +
+        '<span class="text-[9px] text-gh-muted">' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '</span></div>' +
+        '<div class="text-[11px] selectable-text">' + escapeHtml(text) + '</div>';
+      box.appendChild(el);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function runOpenCodePrompt(text) {
+      addOpenCodeMessage('user', text);
+      const t = text.toLowerCase();
+      let reply;
+      if (t.includes('doc') || t.includes('report')) {
+        reply = 'I can draft that into the active Studio document. Use “Ask AI to Draft Section” to review the diff, or tell me the section title.';
+        requestOpenCodeDocEdit();
+      } else if (t.includes('ui') || t.includes('patch') || t.includes('theme')) {
+        reply = 'Applying a live component mutation in the Studio UI Canvas now.';
+        applyOpenCodeUiMutation(t.includes('neon') ? 'cyber' : 'compact');
+      } else if (t.includes('vm') || t.includes('gui') || t.includes('automate')) {
+        reply = 'Dispatching a visible GUI sequence into vmfarm — watch the VM Display pane.';
+        triggerAiVmAutomation();
+      } else if (t.includes('graph') || t.includes('link') || t.includes('backlink')) {
+        reply = 'Graph is scoped to ' + state.cwd + ': ' + state.nodes.length + ' nodes, ' + state.links.length + ' edges. Select a node to inspect its links and backlinks.';
+      } else {
+        reply = 'Working in ' + state.cwd + (state.focusFile ? ' with focus on ' + state.focusFile : '') + '. Ask me to edit the doc, patch the UI, automate the VM, or explain the graph.';
+      }
+      setTimeout(() => addOpenCodeMessage('assistant', reply), 450);
+    }
+
+    function triggerQuickPrompt(text) {
+      runOpenCodePrompt(text);
+    }
+
+    document.getElementById('terminal-input').addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
+      const input = e.target;
+      const value = input.value.trim();
+      if (!value) return;
+      runTerminalCommand(value);
+      input.value = '';
+    });
+
+    document.getElementById('opencode-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const input = document.getElementById('opencode-input');
+      const value = input.value.trim();
+      if (!value) return;
+      input.value = '';
+      runOpenCodePrompt(value);
+    });
+
+    // =========================================================================
+    // 8. FULL POINTER-CAPTURE RESIZABLE SPLITTERS & LIVE DIMENSION HUD
+    // =========================================================================
+    function initResizers() {
+      const container = document.getElementById('workspace-container');
+      const paneLeft = document.getElementById('pane-left');
+      const paneCenter = document.getElementById('pane-center');
+      const paneRight = document.getElementById('pane-right');
+      const paneGraph = document.getElementById('pane-graph');
+      const paneTerm = document.getElementById('pane-terminal');
+
+      const studioContainer = document.getElementById('studio-split-container');
+      const studioSource = document.getElementById('studio-pane-source');
+      const studioPreview = document.getElementById('studio-pane-preview');
+
+      const splitterLeft = document.getElementById('splitter-left');
+      const splitterRight = document.getElementById('splitter-right');
+      const splitterCenterH = document.getElementById('splitter-center-h');
+      const splitterStudio = document.getElementById('splitter-studio-split');
+
+      const dragShield = document.getElementById('drag-shield-overlay');
+      const hudBadge = document.getElementById('resize-hud-badge');
+      const ratioIndicator = document.getElementById('layout-ratio-indicator');
+
+      let activeSplitter = null; // 'left' | 'right' | 'centerH' | 'studio'
+      let activeEl = null;
+      let rafPending = false;
+
+      function updateTopRatioIndicator() {
+        const l = Math.round(parseFloat(paneLeft.style.width) || 18);
+        const r = Math.round(parseFloat(paneRight.style.width) || 32);
+        const c = Math.max(0, 100 - l - r);
+        ratioIndicator.textContent = `Files ${l}% | Center ${c}% | OpenCode ${r}%`;
+      }
+
+      function positionHudBadge(clientX, clientY, text) {
+        hudBadge.textContent = text;
+        hudBadge.classList.remove('hidden');
+        const badgeWidth = hudBadge.offsetWidth || 210;
+        const badgeHeight = hudBadge.offsetHeight || 28;
+        const left = Math.min(window.innerWidth - badgeWidth - 12, Math.max(12, clientX + 14));
+        const top = Math.min(window.innerHeight - badgeHeight - 12, Math.max(44, clientY - 34));
+        hudBadge.style.left = `${left}px`;
+        hudBadge.style.top = `${top}px`;
+      }
+
+      function beginDrag(e, type, el) {
+        e.preventDefault();
+        activeSplitter = type;
+        activeEl = el;
+        el.classList.add('active');
+        el.setPointerCapture(e.pointerId);
+
+        dragShield.classList.remove('hidden');
+        dragShield.style.cursor = (type === 'centerH') ? 'row-resize' : 'col-resize';
+
+        // Show initial HUD immediately on pointerdown
+        if (type === 'left' || type === 'right') {
+          const l = Math.round(parseFloat(paneLeft.style.width) || 18);
+          const r = Math.round(parseFloat(paneRight.style.width) || 32);
+          const c = 100 - l - r;
+          positionHudBadge(e.clientX, e.clientY, `Files ${l}% | Center ${c}% | OpenCode ${r}%`);
+        } else if (type === 'centerH') {
+          const g = Math.round(parseFloat(paneGraph.style.height) || 75);
+          positionHudBadge(e.clientX, e.clientY, `Graph ${g}% / Term ${100 - g}%`);
+        } else if (type === 'studio') {
+          const s = Math.round(parseFloat(studioSource.style.width) || 50);
+          positionHudBadge(e.clientX, e.clientY, `Doc ${s}% / Preview ${100 - s}%`);
+        }
+      }
+
+      function handlePointerMove(e) {
+        if (!activeSplitter) return;
+
+        if (activeSplitter === 'left') {
+          const rect = container.getBoundingClientRect();
+          const rightPct = parseFloat(paneRight.style.width) || 32;
+          const maxLeft = Math.min(35, 100 - rightPct - 25);
+          const leftPct = Math.min(maxLeft, Math.max(10, ((e.clientX - rect.left) / rect.width) * 100));
+          const centerPct = 100 - leftPct - rightPct;
+
+          paneLeft.style.width = `${leftPct.toFixed(2)}%`;
+          paneCenter.style.width = `${centerPct.toFixed(2)}%`;
+
+          updateTopRatioIndicator();
+          positionHudBadge(e.clientX, e.clientY, `Files ${Math.round(leftPct)}% | Center ${Math.round(centerPct)}% | OpenCode ${Math.round(rightPct)}%`);
+          scheduleCanvasResize();
+        } else if (activeSplitter === 'right') {
+          const rect = container.getBoundingClientRect();
+          const leftPct = parseFloat(paneLeft.style.width) || 18;
+          const maxRight = Math.min(55, 100 - leftPct - 25);
+          const rightPct = Math.min(maxRight, Math.max(18, ((rect.right - e.clientX) / rect.width) * 100));
+          const centerPct = 100 - leftPct - rightPct;
+
+          paneRight.style.width = `${rightPct.toFixed(2)}%`;
+          paneCenter.style.width = `${centerPct.toFixed(2)}%`;
+
+          updateTopRatioIndicator();
+          positionHudBadge(e.clientX, e.clientY, `Files ${Math.round(leftPct)}% | Center ${Math.round(centerPct)}% | OpenCode ${Math.round(rightPct)}%`);
+          scheduleCanvasResize();
+        } else if (activeSplitter === 'centerH') {
+          const centerRect = paneCenter.getBoundingClientRect();
+          const headerOffset = 32; // h-8 center mode bar
+          const usableHeight = Math.max(100, centerRect.height - headerOffset);
+          const relY = e.clientY - (centerRect.top + headerOffset);
+          const graphPct = Math.min(88, Math.max(30, (relY / usableHeight) * 100));
+          const termPct = 100 - graphPct;
+
+          paneGraph.style.height = `${graphPct.toFixed(2)}%`;
+          paneTerm.style.height = `${termPct.toFixed(2)}%`;
+
+          positionHudBadge(e.clientX, e.clientY, `Graph ${Math.round(graphPct)}% / Term ${Math.round(termPct)}%`);
+          scheduleCanvasResize();
+        } else if (activeSplitter === 'studio') {
+          const sRect = studioContainer.getBoundingClientRect();
+          const sourcePct = Math.min(75, Math.max(25, ((e.clientX - sRect.left) / sRect.width) * 100));
+          const previewPct = 100 - sourcePct;
+
+          studioSource.style.width = `${sourcePct.toFixed(2)}%`;
+          studioPreview.style.width = `${previewPct.toFixed(2)}%`;
+
+          positionHudBadge(e.clientX, e.clientY, `Doc ${Math.round(sourcePct)}% / Preview ${Math.round(previewPct)}%`);
+        }
+      }
+
+      function endDrag(e) {
+        if (!activeSplitter) return;
+        if (activeEl) {
+          activeEl.classList.remove('active');
+          try {
+            if (e && e.pointerId !== undefined) activeEl.releasePointerCapture(e.pointerId);
+          } catch (_) {}
+        }
+        activeSplitter = null;
+        activeEl = null;
+        dragShield.classList.add('hidden');
+        hudBadge.classList.add('hidden');
+        resizeCanvas();
+      }
+
+      function scheduleCanvasResize() {
+        if (rafPending) return;
+        rafPending = true;
+        requestAnimationFrame(() => {
+          rafPending = false;
+          resizeCanvas();
+        });
+      }
+
+      // Bind pointer events to all 4 splitters
+      [
+        { el: splitterLeft, type: 'left' },
+        { el: splitterRight, type: 'right' },
+        { el: splitterCenterH, type: 'centerH' },
+        { el: splitterStudio, type: 'studio' }
+      ].forEach(({ el, type }) => {
+        el.addEventListener('pointerdown', (e) => beginDrag(e, type, el));
+        el.addEventListener('pointermove', handlePointerMove);
+        el.addEventListener('pointerup', endDrag);
+        el.addEventListener('pointercancel', endDrag);
+      });
+
+      // Double-click individual splitters to reset that specific split
+      splitterLeft.addEventListener('dblclick', () => {
+        const rightPct = parseFloat(paneRight.style.width) || 32;
+        const leftPct = 18;
+        paneLeft.style.width = `${leftPct}%`;
+        paneCenter.style.width = `${(100 - leftPct - rightPct).toFixed(2)}%`;
+        updateTopRatioIndicator();
+        resizeCanvas();
+      });
+
+      splitterRight.addEventListener('dblclick', () => {
+        const leftPct = parseFloat(paneLeft.style.width) || 18;
+        const rightPct = 32;
+        paneRight.style.width = `${rightPct}%`;
+        paneCenter.style.width = `${(100 - leftPct - rightPct).toFixed(2)}%`;
+        updateTopRatioIndicator();
+        resizeCanvas();
+      });
+
+      splitterCenterH.addEventListener('dblclick', () => {
+        paneGraph.style.height = '75%';
+        paneTerm.style.height = '25%';
+        resizeCanvas();
+      });
+
+      splitterStudio.addEventListener('dblclick', () => {
+        studioSource.style.width = '50%';
+        studioPreview.style.width = '50%';
+      });
+
+      // Top-right Reset Split button resets all four splitters at once
+      document.getElementById('reset-layout-btn').addEventListener('click', () => {
+        paneLeft.style.width = '18%';
+        paneCenter.style.width = '50%';
+        paneRight.style.width = '32%';
+        paneGraph.style.height = '75%';
+        paneTerm.style.height = '25%';
+        studioSource.style.width = '50%';
+        studioPreview.style.width = '50%';
+        updateTopRatioIndicator();
+        resizeCanvas();
+      });
+
+      updateTopRatioIndicator();
+    }
+
+    // =========================================================================
+    // 9. UI EVENT WIRING & BOOTSTRAP
+    // =========================================================================
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    document.getElementById('repo-selector').addEventListener('change', (e) => {
+      switchRepository(e.target.value);
+    });
+
+    document.getElementById('btn-home-root').addEventListener('click', () => {
+      switchRepository('home');
+    });
+
+    document.getElementById('btn-collapse-all').addEventListener('click', () => {
+      Object.values(REPOSITORIES).forEach(repo => {
+        const toggleFolders = (items) => {
+          items.forEach(it => {
+            if (it.type === 'folder') {
+              it.expanded = false;
+              if (it.children) toggleFolders(it.children);
+            }
+          });
+        };
+        toggleFolders(repo.tree);
+      });
+      renderFileTree();
+    });
+
+    document.getElementById('btn-mode-2d').addEventListener('click', () => setGraphMode('2d'));
+    document.getElementById('btn-mode-3d').addEventListener('click', () => setGraphMode('3d'));
+
+    document.getElementById('btn-toggle-orphans').addEventListener('click', (e) => {
+      state.isolateSelected = !state.isolateSelected;
+      e.target.textContent = `Isolate Selected: ${state.isolateSelected ? 'ON' : 'OFF'}`;
+      e.target.classList.toggle('text-gh-accent', state.isolateSelected);
+      e.target.classList.toggle('border-gh-accent', state.isolateSelected);
+    });
+
+    document.getElementById('btn-recenter').addEventListener('click', () => {
+      state.cam = { x: 0, y: 0, zoom: 1, rotX: 0.35, rotY: 0.45 };
+    });
+
+    document.getElementById('btn-clear-term').addEventListener('click', () => {
+      termHistory.innerHTML = '';
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+
+    window.onload = function () {
+      initResizers();
+      renderClusterStrip();
+      startClusterTelemetryTicker();
+      initStudioDocument();
+      renderLiveUiSandbox();
+      rebuildGraphData();
+      renderFileTree();
+      resizeCanvas();
+      animationLoop();
+    };
+  </script>
+</body>
+</html>

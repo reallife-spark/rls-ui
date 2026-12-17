@@ -1,0 +1,54 @@
+#cloud-config
+hostname: rls-desktop-1
+manage_etc_hosts: true
+users:
+  - default
+  - name: raxxar
+    gecos: RLS Desktop
+    groups: [adm, sudo]
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - __SSH_PUBKEY__
+package_update: true
+package_upgrade: false
+packages:
+  - dbus
+  - dbus-x11
+  - xfce4
+  - xfce4-terminal
+  - x11vnc
+  - xvfb
+  - xterm
+  - curl
+write_files:
+  - path: /usr/local/bin/rls-vnc-start
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      set -eu
+      export DISPLAY=:1
+      Xvfb :1 -screen 0 1440x900x24 -nolisten tcp &
+      sleep 1
+      runuser -u raxxar -- env DISPLAY=:1 dbus-run-session -- startxfce4 &
+      sleep 2
+      exec /usr/bin/x11vnc -display :1 -forever -shared -rfbport 5900 -localhost -nopw
+  - path: /etc/systemd/system/rls-vnc.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=RLS VNC desktop
+      After=network.target
+
+      [Service]
+      Type=simple
+      ExecStart=/usr/local/bin/rls-vnc-start
+      Restart=always
+      RestartSec=3
+
+      [Install]
+      WantedBy=multi-user.target
+runcmd:
+  - [systemctl, daemon-reload]
+  - [systemctl, enable, --now, rls-vnc.service]
+  - [sh, -c, "mkdir -p /var/lib/cloud/instance && touch /var/lib/cloud/instance/rls-desktop-ready"]

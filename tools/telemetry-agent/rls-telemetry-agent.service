@@ -1,0 +1,19 @@
+[Unit]
+Description=RLS read-only telemetry agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/env python3 /usr/local/bin/rls-telemetry-agent --bind 0.0.0.0 --port 8790 --allow 192.168.178.126
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

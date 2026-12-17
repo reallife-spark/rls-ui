@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Run the docker CLI on the user host (vmfarm) over the WireGuard link.
+# The daemon uses this as RLS_DOCKER so every container workload lives on
+# vmfarm, never on the daemon host. Arguments are quoted for the remote shell.
+set -euo pipefail
+KEY=/var/lib/rls-ui/ssh/id_ed25519
+KNOWN=/var/lib/rls-ui/ssh/known_hosts
+remote=""
+for arg in "$@"; do
+  remote+=" $(printf '%q' "$arg")"
+done
+exec ssh -i "$KEY" \
+  -o BatchMode=yes \
+  -o StrictHostKeyChecking=accept-new \
+  -o UserKnownHostsFile="$KNOWN" \
+  -o ConnectTimeout=10 \
+  raxxaramd@10.66.0.3 "sudo -n docker$remote"

@@ -1,0 +1,24 @@
+{
+  "locale": "system",
+  "compactHeader": false,
+  "notifications": {
+    "permissions": true,
+    "questions": true,
+    "completed": false,
+    "errors": true,
+    "connection": true
+  },
+  "security": {
+    "requireBiometric": false,
+    "requireBiometricForMessages": false
+  },
+  "crashReporting": false,
+  "voiceType": "",
+  "voiceRate": 1,
+  "voicePitch": 1,
+  "conversationMode": false,
+  "conversationSilenceMs": 3000,
+  "conversationListenMs": 20000,
+  "conversationBubble": true,
+  "displaySwitchMode": "ask"
+}

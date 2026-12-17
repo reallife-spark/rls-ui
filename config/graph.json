@@ -1,0 +1,31 @@
+{
+  "defaults": {
+    "nodeColor": "accent",
+    "nodeSize": 5,
+    "nodeFill": "elevated",
+    "selectedColor": "purple",
+    "mutedColor": "muted",
+    "edgeColor": "muted",
+    "edgeHighlight": "coral",
+    "edgeWidth": 1.3,
+    "labels": true,
+    "labelSize": 10,
+    "labelColor": "text",
+    "background": "bg",
+    "border": "border",
+    "mode": "2d",
+    "isolate": false
+  },
+  "repos": {},
+  "starmap": {
+    "defaults": {
+      "palette": "wayfinder",
+      "density": 1,
+      "motion": true,
+      "labels": true,
+      "flow": true,
+      "layout": "rank"
+    },
+    "repos": {}
+  }
+}

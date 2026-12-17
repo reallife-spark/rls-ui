@@ -1,0 +1,15 @@
+[Unit]
+Description=RLS vmfarm desktop VNC tunnel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=raxxar
+Group=raxxar
+Environment=HOME=/home/raxxar
+ExecStart=/usr/bin/ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/home/raxxar/.ssh/known_hosts -L 127.0.0.1:15901:127.0.0.1:5900 -J raxxaramd raxxar@192.168.30.210
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

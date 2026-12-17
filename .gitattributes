@@ -1,0 +1,5 @@
+# Frozen prototype, its extracted markup and the compiled bundle preserve the
+# original source whitespace; do not flag it in `git diff --check`.
+docs/prototype/index.html whitespace=-trailing-space
+src/views/markup.ts whitespace=-trailing-space
+dist/** whitespace=-trailing-space

@@ -1,0 +1,14 @@
+{
+  "bg": "#0d1117",
+  "panel": "#161b22",
+  "elevated": "#1c2128",
+  "border": "#30363d",
+  "hover": "#21262d",
+  "text": "#c9d1d9",
+  "muted": "#8b949e",
+  "accent": "#58a6ff",
+  "purple": "#bc8cff",
+  "green": "#3fb950",
+  "amber": "#d29922",
+  "coral": "#f78166"
+}
